@@ -72,6 +72,12 @@ test("parseInternationalPhoneInput detects country from partial + prefix", () =>
   assert.equal(parsed?.national, "119");
 });
 
+test("collapseInternationalDialPrefix fixes +00 pasted before country code", () => {
+  assert.equal(normalizeContactPhone("+00351915639241"), "+351915639241");
+  assert.equal(formatMetaWhatsAppRecipient("+00351915639241"), "351915639241");
+  assert.equal(normalizeContactPhone("+5511948027351"), "+5511948027351");
+});
+
 test("formatMetaWhatsAppRecipient strips formatting for Meta to field", () => {
   assert.equal(formatMetaWhatsAppRecipient("+1 (415) 555-2671"), "14155552671");
   assert.equal(formatMetaWhatsAppRecipient("+44 20 7946 0958"), "442079460958");

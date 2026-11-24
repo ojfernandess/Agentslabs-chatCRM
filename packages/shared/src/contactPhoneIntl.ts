@@ -181,6 +181,29 @@ export type NormalizeContactPhoneOptions = {
 };
 
 /**
+ * Corrige `+00351…` (prefixo `00` a seguir ao `+`) ou `00351…` — E.164 válido é `+351…`.
+ * Não altera `+55…` nem outros números já corretos.
+ */
+export function collapseInternationalDialPrefix(value: string): string {
+  const compact = value.replace(/[^\d+]/g, "");
+  if (!compact) return compact;
+
+  if (compact.startsWith("+")) {
+    const rest = compact.slice(1);
+    if (rest.startsWith("00") && rest.length > 4) {
+      return `+${rest.slice(2)}`;
+    }
+    return compact;
+  }
+
+  if (compact.startsWith("00") && compact.length > 4) {
+    return `+${compact.slice(2)}`;
+  }
+
+  return compact;
+}
+
+/**
  * Normaliza telefone de contato para E.164 compatível com Meta WhatsApp (`to`).
  * Exige DDI conhecido — não acrescenta `+` cegamente a dígitos ambíguos.
  */
@@ -193,7 +216,7 @@ export function normalizeContactPhoneIntl(
 
   const defaultCode = (options?.countryCallingCode ?? "55").replace(/\D/g, "") || "55";
 
-  const compact = trimmed.replace(/[^\d+]/g, "");
+  const compact = collapseInternationalDialPrefix(trimmed);
   if (compact.startsWith("+")) {
     const digits = compact.slice(1);
     if (!/^\d{7,15}$/.test(digits)) return null;

@@ -1,10 +1,11 @@
+import { collapseInternationalDialPrefix } from "./contactPhoneIntl.js";
+
 /**
  * Validates and normalizes a phone number to E.164 format.
  * Returns null if the input cannot be normalized.
  */
 export function normalizePhoneE164(phone: string): string | null {
-  // Strip all non-digit characters except leading +
-  const cleaned = phone.replace(/[^\d+]/g, "");
+  const cleaned = collapseInternationalDialPrefix(phone);
 
   // Must start with + and have 7-15 digits (E.164 spec)
   if (/^\+\d{7,15}$/.test(cleaned)) {
