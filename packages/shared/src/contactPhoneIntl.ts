@@ -236,3 +236,52 @@ export function isWhatsAppReadyE164(e164: string | null | undefined): boolean {
   if (!e164) return false;
   return validateE164Shape(e164.trim());
 }
+
+/**
+ * Dígitos E.164 exigidos pela Meta Cloud API no campo `to` (sem `+`, espaços ou hífens).
+ * Re-normaliza números já gravados com formatação ou `wa_id` só com dígitos.
+ */
+export function formatMetaWhatsAppRecipient(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.includes("@")) return null;
+
+  const toE164 = (input: string): string | null => {
+    const normalized = normalizeContactPhoneIntl(input, { countryCallingCode: "55" });
+    if (normalized && isWhatsAppReadyE164(normalized)) return normalized;
+    const digits = input.replace(/\D/g, "");
+    if (digits.length < 8) return null;
+    const intl = `+${digits}`;
+    if (isWhatsAppReadyE164(intl)) return intl;
+    return null;
+  };
+
+  let e164: string | null = null;
+  if (trimmed.startsWith("+") || trimmed.startsWith("00") || /[^\d]/.test(trimmed)) {
+    e164 = toE164(trimmed);
+  } else {
+    e164 = toE164(trimmed) ?? toE164(`+${trimmed.replace(/\D/g, "")}`);
+  }
+
+  if (!e164) return null;
+  return e164.replace(/\D/g, "");
+}
+
+/** Destino de envio Meta: prefere `waId` da Meta quando bate com E.164 válido. */
+export function pickMetaWhatsAppSendTo(phone: string, waId?: string | null): string | null {
+  const candidates: string[] = [];
+  const wa = waId?.trim();
+  if (wa && !wa.includes("@")) candidates.push(wa);
+  candidates.push(phone.trim());
+
+  for (const raw of candidates) {
+    const digits = formatMetaWhatsAppRecipient(raw);
+    if (digits) return `+${digits}`;
+  }
+  return null;
+}
+
+/** IDs aceitos em `context.message_id` na Cloud API. */
+export function isMetaQuotedProviderMessageId(id: string | null | undefined): boolean {
+  const t = id?.trim() ?? "";
+  return t.length > 12 && /^wamid\./i.test(t);
+}

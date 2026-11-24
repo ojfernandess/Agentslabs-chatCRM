@@ -17,6 +17,10 @@ import {
   validateMetaSendConfig,
 } from "../lib/metaSendErrors.js";
 import { recordMetaSendOutcome } from "../lib/message-processing-monitor/service.js";
+import {
+  formatMetaWhatsAppRecipient,
+  isMetaQuotedProviderMessageId,
+} from "@openconduit/shared";
 
 function metaIdDigits(value: string | undefined): string {
   return (value ?? "").replace(/\D/g, "");
@@ -148,13 +152,21 @@ export class MetaCloudApiProvider implements WhatsAppProviderInterface {
   }
 
   async sendMessage(params: SendMessageParams): Promise<string> {
+    const toTrimmed = params.to.trim();
+    const toDigits =
+      toTrimmed.includes("@") ? toTrimmed.replace(/^\+/, "") : formatMetaWhatsAppRecipient(toTrimmed);
+    if (!toTrimmed.includes("@") && !toDigits) {
+      throw MetaSendError.configuration(`invalid WhatsApp recipient (E.164 required): ${toTrimmed.slice(0, 24)}`);
+    }
+
     const payload: Record<string, unknown> = {
       messaging_product: "whatsapp",
-      to: params.to.replace("+", ""),
+      to: toDigits ?? toTrimmed,
     };
 
-    if (params.replyToProviderMsgId?.trim()) {
-      payload.context = { message_id: params.replyToProviderMsgId.trim() };
+    const replyId = params.replyToProviderMsgId?.trim();
+    if (replyId && isMetaQuotedProviderMessageId(replyId)) {
+      payload.context = { message_id: replyId };
     }
 
     if (params.type === "TEXT") {
@@ -428,7 +440,7 @@ export class MetaCloudApiProvider implements WhatsAppProviderInterface {
       {
         messaging_product: "whatsapp",
         recipient_type: "individual",
-        to: to.replace("+", ""),
+        to: formatMetaWhatsAppRecipient(to) ?? to.replace(/\D/g, ""),
         type: "reaction",
         reaction: {
           message_id: messageId,

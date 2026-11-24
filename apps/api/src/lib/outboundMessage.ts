@@ -1,7 +1,7 @@
 import type { Prisma, Message, Conversation, InboxChannelType } from "@prisma/client";
 import type { FastifyBaseLogger } from "fastify";
 import { prisma } from "../db.js";
-import { WHATSAPP_SESSION_WINDOW_HOURS } from "@openconduit/shared";
+import { WHATSAPP_SESSION_WINDOW_HOURS, pickMetaWhatsAppSendTo } from "@openconduit/shared";
 import { getWhatsAppProviderBundleForInbox } from "../providers/factory.js";
 import {
   getCachedInboxWithAgentBot,
@@ -535,7 +535,11 @@ export async function deliverOutboundWhatsAppMessage(options: {
       const provider = whatsappProviderBundle.provider;
       if (provider) {
         const to =
-          contact.waId && contact.waId.includes("@g.us") ? contact.waId : contact.phone;
+          contact.waId && contact.waId.includes("@g.us")
+            ? contact.waId
+            : isMetaProvider
+              ? (pickMetaWhatsAppSendTo(contact.phone, contact.waId) ?? contact.phone)
+              : contact.phone;
 
         if (shouldSendSeparateSenderPrefix) {
           const nameOnly = await resolveOutboundSenderNamePrefix(

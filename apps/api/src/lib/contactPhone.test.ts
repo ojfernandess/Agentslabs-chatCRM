@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseInternationalPhoneInput } from "@openconduit/shared";
+import {
+  formatMetaWhatsAppRecipient,
+  isMetaQuotedProviderMessageId,
+  parseInternationalPhoneInput,
+  pickMetaWhatsAppSendTo,
+} from "@openconduit/shared";
 import { contactPhoneSearchTokens, normalizeContactPhone } from "./contactPhone.js";
 
 test("normalizeContactPhone accepts spaced Brazilian mobile +55 11 94802-7351", () => {
@@ -65,4 +70,27 @@ test("parseInternationalPhoneInput detects country from partial + prefix", () =>
   const parsed = parseInternationalPhoneInput("+55 11 9");
   assert.equal(parsed?.iso, "BR");
   assert.equal(parsed?.national, "119");
+});
+
+test("formatMetaWhatsAppRecipient strips formatting for Meta to field", () => {
+  assert.equal(formatMetaWhatsAppRecipient("+1 (415) 555-2671"), "14155552671");
+  assert.equal(formatMetaWhatsAppRecipient("+44 20 7946 0958"), "442079460958");
+  assert.equal(formatMetaWhatsAppRecipient("14155552671"), "14155552671");
+  assert.equal(formatMetaWhatsAppRecipient("+5511948027351"), "5511948027351");
+  assert.equal(formatMetaWhatsAppRecipient("123"), null);
+  assert.equal(formatMetaWhatsAppRecipient("group@g.us"), null);
+});
+
+test("pickMetaWhatsAppSendTo prefers wa_id digits from Meta webhook", () => {
+  assert.equal(
+    pickMetaWhatsAppSendTo("+1 415 555-2671", "14155552671"),
+    "+14155552671",
+  );
+  assert.equal(pickMetaWhatsAppSendTo("invalid", "34612345678"), "+34612345678");
+});
+
+test("isMetaQuotedProviderMessageId accepts wamid only", () => {
+  assert.equal(isMetaQuotedProviderMessageId("wamid.HBgMNTUxMTk5OTk5MDAwMDEVAg"), true);
+  assert.equal(isMetaQuotedProviderMessageId("not-a-wamid"), false);
+  assert.equal(isMetaQuotedProviderMessageId(""), false);
 });
