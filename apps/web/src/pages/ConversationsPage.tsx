@@ -14,10 +14,13 @@ import { conversationUpdateHasStructuralChange } from "@/lib/conversationUpdated
 import { createDebouncedCallback } from "@/lib/debouncedCallback";
 import {
   CONVERSATION_MESSAGE_CREATED_EVENT,
+  CONVERSATION_MESSAGE_UPDATED_EVENT,
   type ConversationMessageCreatedDetail,
+  type ConversationMessageUpdatedDetail,
 } from "@/lib/conversationMessagePush";
 import {
   conversationMatchesListScope,
+  mergeConversationListRowWithLocal,
   mergeConversationScopeHint,
   type ConversationListScopeState,
 } from "@/lib/conversationListScope";
@@ -923,10 +926,7 @@ export function ConversationsPage({
               return prev.filter((c) => c.id !== conversationId);
             }
             const existing = idx >= 0 ? prev[idx] : null;
-            const mergedRow =
-              row.messages?.length || !existing?.messages?.length
-                ? row
-                : { ...row, messages: existing.messages };
+            const mergedRow = mergeConversationListRowWithLocal(row, existing);
             const without = prev.filter((c) => c.id !== conversationId);
             const next = [mergedRow, ...without];
             applyListRowToCache(fetchKey, next);
@@ -1086,6 +1086,7 @@ export function ConversationsPage({
         }
         const conv = prev[idx];
         const preview = {
+          id: detail.message.id,
           body: detail.message.body,
           direction: detail.message.direction,
           createdAt: detail.message.createdAt,
@@ -1111,6 +1112,34 @@ export function ConversationsPage({
     window.addEventListener(CONVERSATION_MESSAGE_CREATED_EVENT, onMessageCreated);
     return () => window.removeEventListener(CONVERSATION_MESSAGE_CREATED_EVENT, onMessageCreated);
   }, [applyListRowToCache, syncConversationListRow]);
+
+  useEffect(() => {
+    const onMessageUpdated = (e: Event) => {
+      const detail = (e as CustomEvent<ConversationMessageUpdatedDetail>).detail;
+      if (!detail?.conversationId || !detail.message?.id) return;
+      const bodyPatch = detail.message.body;
+      if (typeof bodyPatch !== "string") return;
+      setConversations((prev) => {
+        const fetchKey = listFetchKeyRef.current;
+        const idx = prev.findIndex((c) => c.id === detail.conversationId);
+        if (idx < 0) return prev;
+        const conv = prev[idx];
+        const preview = conv.messages?.[0];
+        if (!preview) return prev;
+        const previewId = (preview as { id?: string }).id;
+        if (previewId && previewId !== detail.message.id) return prev;
+        const updated: Conversation = {
+          ...conv,
+          messages: [{ ...preview, body: bodyPatch }, ...(conv.messages?.slice(1) ?? [])],
+        };
+        const next = [updated, ...prev.filter((_, i) => i !== idx)];
+        applyListRowToCache(fetchKey, next);
+        return next;
+      });
+    };
+    window.addEventListener(CONVERSATION_MESSAGE_UPDATED_EVENT, onMessageUpdated);
+    return () => window.removeEventListener(CONVERSATION_MESSAGE_UPDATED_EVENT, onMessageUpdated);
+  }, [applyListRowToCache]);
 
   useEffect(() => {
     const onRead = (e: Event) => {

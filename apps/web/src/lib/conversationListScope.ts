@@ -179,3 +179,45 @@ export function mergeConversationScopeHint<T extends ConversationScopeRow>(
     assignedTo,
   };
 }
+
+export type ConversationListPreviewMessage = {
+  id?: string;
+  body?: string | null;
+  direction?: string;
+  createdAt?: string;
+  type?: string;
+};
+
+function previewMessageTimestamp(message?: ConversationListPreviewMessage | null): number {
+  if (!message?.createdAt) return 0;
+  const parsed = Date.parse(message.createdAt);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+/** Evita que GET /list-row (corrida com WS) regreda o snippet da última mensagem na fila. */
+export function mergeConversationListRowWithLocal<
+  T extends { updatedAt?: string; messages?: ConversationListPreviewMessage[] },
+>(remote: T, local?: T | null): T {
+  const localPreview = local?.messages?.[0];
+  const remotePreview = remote.messages?.[0];
+  let messages = remote.messages;
+
+  if (localPreview) {
+    if (!remotePreview?.createdAt) {
+      messages = local?.messages;
+    } else if (previewMessageTimestamp(localPreview) > previewMessageTimestamp(remotePreview)) {
+      messages = local?.messages;
+    }
+  }
+
+  const localUpdatedAt = local?.updatedAt ? Date.parse(local.updatedAt) : NaN;
+  const remoteUpdatedAt = remote.updatedAt ? Date.parse(remote.updatedAt) : NaN;
+  const updatedAt =
+    Number.isFinite(localUpdatedAt) &&
+    Number.isFinite(remoteUpdatedAt) &&
+    localUpdatedAt > remoteUpdatedAt
+      ? local!.updatedAt
+      : remote.updatedAt;
+
+  return { ...remote, ...(messages !== undefined ? { messages } : {}), updatedAt };
+}

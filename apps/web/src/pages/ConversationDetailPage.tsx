@@ -2043,15 +2043,24 @@ export function ConversationDetailPage() {
 
   useEffect(() => {
     if (isEmailLayout) return;
-    if (stickToBottomRef.current) {
+    if (!stickToBottomRef.current) {
+      window.requestAnimationFrame(() => syncMessagesScrollState());
+      return;
+    }
+    const scrollToTail = () => {
       const viewport = messagesViewportRef.current;
       if (viewport) {
         viewport.scrollTop = viewport.scrollHeight;
       } else {
         messagesEndRef.current?.scrollIntoView({ behavior: "auto", block: "nearest", inline: "nearest" });
       }
-    }
-    window.requestAnimationFrame(() => syncMessagesScrollState());
+    };
+    scrollToTail();
+    // Layout de mídia/transcrição pode crescer após o primeiro paint no split view.
+    window.requestAnimationFrame(() => {
+      scrollToTail();
+      syncMessagesScrollState();
+    });
   }, [conversation?.messages, isEmailLayout, syncMessagesScrollState]);
 
   useEffect(() => {

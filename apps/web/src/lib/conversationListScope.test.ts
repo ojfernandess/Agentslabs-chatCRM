@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   conversationMatchesListScope,
+  mergeConversationListRowWithLocal,
   mergeConversationScopeHint,
   type ConversationListScopeState,
   type ConversationScopeRow,
@@ -103,4 +104,32 @@ test("mergeConversationScopeHint — assignedTo vazio preserva nome da linha", (
     assignedTo: { id: "user-1", name: "" },
   });
   assert.equal(merged.assignedTo?.name, "Maria");
+});
+
+test("mergeConversationListRowWithLocal — preserva preview WS mais recente que list-row", () => {
+  const local = {
+    updatedAt: "2026-11-13T19:00:00.000Z",
+    messages: [{ id: "m-new", body: "resposta do bot", createdAt: "2026-11-13T19:00:00.000Z" }],
+  };
+  const remote = {
+    updatedAt: "2026-11-13T18:59:59.000Z",
+    messages: [{ id: "m-old", body: "mensagem antiga", createdAt: "2026-11-13T18:59:00.000Z" }],
+  };
+  const merged = mergeConversationListRowWithLocal(remote, local);
+  assert.equal(merged.messages?.[0]?.id, "m-new");
+  assert.equal(merged.updatedAt, local.updatedAt);
+});
+
+test("mergeConversationListRowWithLocal — usa servidor quando preview é mais novo", () => {
+  const local = {
+    updatedAt: "2026-11-13T18:58:00.000Z",
+    messages: [{ body: "local", createdAt: "2026-11-13T18:58:00.000Z" }],
+  };
+  const remote = {
+    updatedAt: "2026-11-13T19:01:00.000Z",
+    messages: [{ body: "servidor", createdAt: "2026-11-13T19:01:00.000Z" }],
+  };
+  const merged = mergeConversationListRowWithLocal(remote, local);
+  assert.equal(merged.messages?.[0]?.body, "servidor");
+  assert.equal(merged.updatedAt, remote.updatedAt);
 });
