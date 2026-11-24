@@ -38,6 +38,12 @@ import { format } from "date-fns";
 import { ContactProfileDrawer } from "@/components/ContactProfileDrawer";
 import { ContactAvatar } from "@/components/ContactAvatar";
 import { ContactQuickMessageModal } from "@/components/ContactQuickMessageModal";
+import {
+  ContactPhoneInput,
+  contactPhoneApiPayload,
+  createEmptyContactPhoneState,
+  type ContactPhoneFieldState,
+} from "@/components/ContactPhoneInput";
 import { TelephonyCallButton } from "@/components/telephony/TelephonyCallButton";
 import { ContactNvoipSmsModal } from "@/components/nvoip/ContactNvoipSmsModal";
 import { ContactNvoipWaTemplateModal } from "@/components/nvoip/ContactNvoipWaTemplateModal";
@@ -129,7 +135,9 @@ export function ContactsPage() {
   const [search, setSearch] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState("");
-  const [newPhone, setNewPhone] = useState("");
+  const [newPhoneField, setNewPhoneField] = useState<ContactPhoneFieldState>(() =>
+    createEmptyContactPhoneState("BR"),
+  );
   const [createError, setCreateError] = useState("");
   const [existingDuplicate, setExistingDuplicate] = useState<{
     id: string;
@@ -248,10 +256,14 @@ export function ContactsPage() {
   const handleCreate = async () => {
     setCreateError("");
     setExistingDuplicate(null);
+    if (!newPhoneField.valid) {
+      setCreateError(t("contactPhone.invalid"));
+      return;
+    }
     try {
-      await api.post("/contacts", { name: newName, phone: newPhone });
+      await api.post("/contacts", { name: newName, ...contactPhoneApiPayload(newPhoneField) });
       setNewName("");
-      setNewPhone("");
+      setNewPhoneField(createEmptyContactPhoneState("BR"));
       setShowCreate(false);
       void loadContacts(search, true, 1);
     } catch (err) {
@@ -676,11 +688,10 @@ export function ContactsPage() {
                       <label className="block text-sm font-medium text-slate-700 dark:text-ink-300">
                         {t("contacts.fieldPhone")}
                       </label>
-                      <input
-                        type="tel"
-                        value={newPhone}
-                        onChange={(e) => setNewPhone(e.target.value)}
-                        className="mt-1 block w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-ink-700 dark:bg-ink-950 dark:text-ink-100"
+                      <ContactPhoneInput
+                        className="mt-1"
+                        value={newPhoneField}
+                        onChange={setNewPhoneField}
                       />
                     </div>
                   </div>
@@ -697,7 +708,7 @@ export function ContactsPage() {
                     </button>
                     <motion.button
                       onClick={handleCreate}
-                      disabled={!newName || !newPhone}
+                      disabled={!newName.trim() || !newPhoneField.valid}
                       className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
                       whileTap={{ scale: 0.97 }}
                     >

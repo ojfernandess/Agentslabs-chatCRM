@@ -44,6 +44,13 @@ import {
   hasExportableContactHistory,
 } from "@/lib/exportContactConversationHistory";
 import { formatContactPhoneForDisplay, isChannelParticipantPhone, isTelegramContactPhone, resolveContactMobilePhone, telegramParticipantId } from "@/lib/contactWebsiteDisplay";
+import {
+  ContactPhoneInput,
+  contactPhoneApiPayload,
+  contactPhoneStateFromE164,
+  createEmptyContactPhoneState,
+  type ContactPhoneFieldState,
+} from "@/components/ContactPhoneInput";
 
 interface TagItem {
   id: string;
@@ -131,7 +138,9 @@ export function ContactDetailPage() {
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState("");
-  const [editPhone, setEditPhone] = useState("");
+  const [editPhoneField, setEditPhoneField] = useState<ContactPhoneFieldState>(() =>
+    createEmptyContactPhoneState("BR"),
+  );
   const [editMobilePhone, setEditMobilePhone] = useState("");
   const [editEmail, setEditEmail] = useState("");
   const [editCompany, setEditCompany] = useState("");
@@ -199,7 +208,7 @@ export function ContactDetailPage() {
         ]);
         setContact(data);
         setEditName(data.name);
-        setEditPhone(data.phone);
+        setEditPhoneField(contactPhoneStateFromE164(data.phone));
         setEditMobilePhone(resolveContactMobilePhone(data) ?? "");
         setEditEmail(data.email ?? "");
         setEditCompany(data.account?.name ?? "");
@@ -236,14 +245,15 @@ export function ContactDetailPage() {
         website: editWebsite.trim() === "" ? null : editWebsite.trim(),
       };
       if (!channelContact) {
-        payload.phone = editPhone.trim();
+        if (!editPhoneField.valid) return;
+        Object.assign(payload, contactPhoneApiPayload(editPhoneField));
       } else {
         payload.mobilePhone = editMobilePhone.trim() === "" ? null : editMobilePhone.trim();
       }
       const updated = await api.put<ContactDetail>(`/contacts/${id}`, payload);
       setContact(updated);
       setEditName(updated.name);
-      setEditPhone(updated.phone);
+      setEditPhoneField(contactPhoneStateFromE164(updated.phone));
       setEditMobilePhone(resolveContactMobilePhone(updated) ?? "");
       setEditEmail(updated.email ?? "");
       setEditCompany(updated.account?.name ?? "");
@@ -689,11 +699,10 @@ export function ContactDetailPage() {
                     <label className="block text-sm font-medium text-gray-700 dark:text-ink-300">
                       {t("contactEdit.fieldPhone")} <span className="text-red-500">*</span>
                     </label>
-                    <input
-                      type="tel"
-                      value={editPhone}
-                      onChange={(e) => setEditPhone(e.target.value)}
-                      className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-ink-600 dark:bg-ink-950 dark:text-ink-100"
+                    <ContactPhoneInput
+                      className="mt-1"
+                      value={editPhoneField}
+                      onChange={setEditPhoneField}
                     />
                   </div>
                 ) : null}
@@ -791,7 +800,7 @@ export function ContactDetailPage() {
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    disabled={!editName.trim() || (!isChannelContact && !editPhone.trim())}
+                    disabled={!editName.trim() || (!isChannelContact && !editPhoneField.valid)}
                     onClick={() => void handleSave()}
                     className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
                   >

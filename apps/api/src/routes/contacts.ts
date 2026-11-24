@@ -27,7 +27,13 @@ import { contactHasEmailFilter } from "../lib/conversationUserEmailState.js";
 import { WEBSITE_PHONE_PREFIX } from "@openconduit/shared";
 import { buildWebsiteVisitorIndexMap, enrichWebsiteContact } from "../lib/websiteVisitorContacts.js";
 import { assertCanAddContacts, replyPlanEnforcementError } from "../lib/billing/planEnforcement.js";
+import { phoneCountryByIso } from "@openconduit/shared";
 import { contactPhoneSearchTokens, normalizeContactPhone } from "../lib/contactPhone.js";
+
+function resolvePhoneCallingCode(iso?: string): string {
+  const code = iso?.trim() ? phoneCountryByIso(iso)?.callingCode : undefined;
+  return code ?? "55";
+}
 
 /** Entrada formatada (+55 11 94802-7351). O valor gravado continua E.164 (no máximo 16). */
 const CONTACT_PHONE_INPUT_MAX = 40;
@@ -46,6 +52,8 @@ function duplicatePhoneConflict(existing: { id: string; name: string; phone: str
 
 const createContactSchema = z.object({
   phone: z.string().trim().min(7).max(CONTACT_PHONE_INPUT_MAX),
+  /** ISO2 (BR, US, PT…) — DDI para número nacional no cadastro. */
+  phoneCountryIso: z.string().trim().length(2).optional(),
   name: z.string().min(1).max(255),
   notes: z.string().max(5000).optional(),
   tags: z.array(z.string().uuid()).optional(),
@@ -53,6 +61,7 @@ const createContactSchema = z.object({
 
 const updateContactSchema = z.object({
   name: z.string().min(1).max(255).optional(),
+  phoneCountryIso: z.string().trim().length(2).optional(),
   phone: z
     .string()
     .min(1)
@@ -62,7 +71,7 @@ const updateContactSchema = z.object({
       (v) =>
         v == null ||
         isChannelParticipantPhone(v) ||
-        (v.trim().length <= CONTACT_PHONE_INPUT_MAX && normalizeContactPhone(v) != null),
+        v.trim().length <= CONTACT_PHONE_INPUT_MAX,
       { message: "Invalid phone number format" },
     ),
   notes: z.string().max(5000).optional(),
@@ -612,9 +621,16 @@ export async function contactRoutes(app: FastifyInstance): Promise<void> {
       return reply.status(400).send({ error: "Bad Request", message: parsed.error.message, statusCode: 400 });
     }
 
-    const phone = normalizeContactPhone(parsed.data.phone);
+    const phone = normalizeContactPhone(parsed.data.phone, {
+      countryCallingCode: resolvePhoneCallingCode(parsed.data.phoneCountryIso),
+    });
     if (!phone) {
-      return reply.status(400).send({ error: "Bad Request", message: "Invalid phone number format", statusCode: 400 });
+      return reply.status(400).send({
+        error: "Bad Request",
+        message:
+          "Invalid phone number format — use country code (+…) or select the country and enter the national number",
+        statusCode: 400,
+      });
     }
 
     const existing = await prisma.contact.findFirst({
@@ -751,9 +767,16 @@ export async function contactRoutes(app: FastifyInstance): Promise<void> {
           statusCode: 400,
         });
       } else {
-        const normalized = normalizeContactPhone(incoming);
+        const normalized = normalizeContactPhone(incoming, {
+          countryCallingCode: resolvePhoneCallingCode(parsed.data.phoneCountryIso),
+        });
         if (!normalized) {
-          return reply.status(400).send({ error: "Bad Request", message: "Invalid phone number format", statusCode: 400 });
+          return reply.status(400).send({
+            error: "Bad Request",
+            message:
+              "Invalid phone number format — use country code (+…) or select the country and enter the national number",
+            statusCode: 400,
+          });
         }
         if (normalized !== current.phone) {
           const conflict = await prisma.contact.findFirst({
@@ -772,7 +795,9 @@ export async function contactRoutes(app: FastifyInstance): Promise<void> {
       if (parsed.data.mobilePhone === null || parsed.data.mobilePhone.trim() === "") {
         data.mobilePhone = null;
       } else {
-        const normalizedMobile = normalizeContactPhone(parsed.data.mobilePhone.trim());
+        const normalizedMobile = normalizeContactPhone(parsed.data.mobilePhone.trim(), {
+          countryCallingCode: resolvePhoneCallingCode(parsed.data.phoneCountryIso),
+        });
         if (!normalizedMobile) {
           return reply.status(400).send({
             error: "Bad Request",

@@ -5870,6 +5870,13 @@ export const messages = {
       noTemplates: "Nenhum modelo aprovado nesta caixa.",
       metaTemplatesOnly: "Fora da janela de 24h — envie um modelo aprovado pela Meta.",
     },
+    contactPhone: {
+      countryLabel: "País (DDI)",
+      hint: "Escolha o país e digite o número nacional, ou cole com + ou 00.",
+      nationalPlaceholder: "Número com DDD / área",
+      preview: "Será gravado como",
+      invalid: "Telefone inválido para WhatsApp — verifique o país e o número.",
+    },
     contactEdit: {
       title: "Editar contato",
       optionalHint: "Telefone e nome são obrigatórios. Os outros campos são opcionais.",
@@ -13909,6 +13916,13 @@ export const messages = {
       templates: "WhatsApp templates",
       noTemplates: "No approved templates for this inbox.",
       metaTemplatesOnly: "Outside the 24-hour window — send a Meta-approved template.",
+    },
+    contactPhone: {
+      countryLabel: "Country (code)",
+      hint: "Pick the country and enter the national number, or paste with + or 00.",
+      nationalPlaceholder: "Area code + number",
+      preview: "Will be stored as",
+      invalid: "Invalid WhatsApp phone — check country and number.",
     },
     contactEdit: {
       title: "Edit contact",

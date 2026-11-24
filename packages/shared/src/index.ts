@@ -1,6 +1,7 @@
 export * from "./types.js";
 export * from "./constants.js";
 export * from "./validation.js";
+export * from "./contactPhoneIntl.js";
 export * from "./messagePreviewText.js";
 export * from "./passwordResetEmailTemplate.js";
 export * from "./transactionalEmailPlaceholders.js";

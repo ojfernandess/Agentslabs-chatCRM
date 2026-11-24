@@ -4,6 +4,12 @@ import { AnimatePresence, motion, backdropVariants, modalVariants } from "@/comp
 import { api, ApiError } from "@/lib/api";
 import { useI18n } from "@/i18n/I18nProvider";
 import { ArrowRight, Phone, Search, UserPlus, Loader2 } from "lucide-react";
+import {
+  ContactPhoneInput,
+  contactPhoneApiPayload,
+  createEmptyContactPhoneState,
+  type ContactPhoneFieldState,
+} from "@/components/ContactPhoneInput";
 
 type ContactRow = { id: string; name: string; phone: string; email: string | null };
 type StartMode = "search" | "quick";
@@ -46,11 +52,15 @@ export function ConversationsStartChatModal({
   const [loading, setLoading] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState("");
-  const [newPhone, setNewPhone] = useState("");
+  const [newPhoneField, setNewPhoneField] = useState<ContactPhoneFieldState>(() =>
+    createEmptyContactPhoneState("BR"),
+  );
   const [createBusy, setCreateBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const [quickPhone, setQuickPhone] = useState("");
+  const [quickPhoneField, setQuickPhoneField] = useState<ContactPhoneFieldState>(() =>
+    createEmptyContactPhoneState("BR"),
+  );
   const [quickDebounced, setQuickDebounced] = useState("");
   const [quickName, setQuickName] = useState("");
   const [quickMatch, setQuickMatch] = useState<ContactRow | null>(null);
@@ -62,9 +72,10 @@ export function ConversationsStartChatModal({
   }, [q]);
 
   useEffect(() => {
-    const id = window.setTimeout(() => setQuickDebounced(quickPhone.trim()), 300);
+    const term = quickPhoneField.e164 ?? quickPhoneField.input.trim();
+    const id = window.setTimeout(() => setQuickDebounced(term), 300);
     return () => window.clearTimeout(id);
-  }, [quickPhone]);
+  }, [quickPhoneField]);
 
   const searchContacts = useCallback(async (term: string) => {
     setLoading(true);
@@ -118,8 +129,8 @@ export function ConversationsStartChatModal({
       setRows([]);
       setShowCreate(false);
       setNewName("");
-      setNewPhone("");
-      setQuickPhone("");
+      setNewPhoneField(createEmptyContactPhoneState("BR"));
+      setQuickPhoneField(createEmptyContactPhoneState("BR"));
       setQuickDebounced("");
       setQuickName("");
       setQuickMatch(null);
@@ -129,27 +140,26 @@ export function ConversationsStartChatModal({
     }
   }, [open, quickContactAddEnabled]);
 
-  const quickDigits = phoneDigits(quickPhone);
-  const quickReadyToCreate = quickDigits.length >= 7 && !quickMatch;
+  const quickReadyToCreate = quickPhoneField.valid && !quickMatch;
 
   const pickContact = (c: { id: string; name: string; phone: string }) => {
     onPickContact(c);
     onClose();
   };
 
-  const createContact = async (name: string, phone: string) => {
+  const createContact = async (name: string, phoneField: ContactPhoneFieldState) => {
     const trimmedName = name.trim();
-    const trimmedPhone = phone.trim();
-    if (!trimmedName || !trimmedPhone) {
-      setError(t("conversations.startChatFillRequired"));
+    if (!trimmedName || !phoneField.valid) {
+      setError(phoneField.valid ? t("conversations.startChatFillRequired") : t("contactPhone.invalid"));
       return;
     }
+    const phonePayload = contactPhoneApiPayload(phoneField);
     setCreateBusy(true);
     setError("");
     try {
       const created = await api.post<{ id: string; name: string; phone: string }>("/contacts", {
         name: trimmedName,
-        phone: trimmedPhone,
+        ...phonePayload,
       });
       pickContact({ id: created.id, name: created.name, phone: created.phone });
     } catch (e: unknown) {
@@ -170,16 +180,16 @@ export function ConversationsStartChatModal({
               setQuickMatch(existing);
             } else {
               setRows((prev) => (prev.some((r) => r.id === existing.id) ? prev : [existing, ...prev]));
-              setQ(trimmedPhone);
+              setQ(phonePayload.phone);
             }
             return;
           }
         }
         if (mode === "quick") {
-          void lookupQuickPhone(trimmedPhone);
+          void lookupQuickPhone(phonePayload.phone);
         } else {
-          void searchContacts(trimmedPhone);
-          setQ(trimmedPhone);
+          void searchContacts(phonePayload.phone);
+          setQ(phonePayload.phone);
         }
       } else {
         setError(t("conversations.startChatCreateFailed"));
@@ -195,11 +205,13 @@ export function ConversationsStartChatModal({
       return;
     }
     if (!quickReadyToCreate) {
-      setError(t("conversations.startChatQuickPhoneTooShort"));
+      setError(
+        quickPhoneField.input.trim() ? t("contactPhone.invalid") : t("conversations.startChatQuickPhoneTooShort"),
+      );
       return;
     }
-    const name = quickName.trim() || quickPhone.trim();
-    void createContact(name, quickPhone.trim());
+    const name = quickName.trim() || quickPhoneField.input.trim();
+    void createContact(name, quickPhoneField);
   };
 
   const modeTabs = useMemo(
@@ -256,26 +268,21 @@ export function ConversationsStartChatModal({
       <p className="text-xs text-gray-500 dark:text-ink-400">{t("conversations.startChatQuickHint")}</p>
       <label className="block text-xs font-medium text-gray-600 dark:text-ink-300">
         {t("contactEdit.fieldPhone")}
-        <div className="relative mt-1">
-          <Phone className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 dark:text-ink-500" />
-          <input
-            type="tel"
-            value={quickPhone}
-            onChange={(e) => {
-              setQuickPhone(e.target.value);
-              setError("");
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (quickMatch || quickReadyToCreate) && !createBusy) {
-                e.preventDefault();
-                continueQuick();
-              }
-            }}
-            placeholder={t("conversations.startChatQuickPhonePlaceholder")}
-            className="w-full rounded-lg border border-gray-200 bg-white py-2.5 pl-10 pr-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-ink-600 dark:bg-ink-950 dark:text-ink-100 dark:placeholder:text-ink-500"
-            autoFocus
-          />
-        </div>
+        <ContactPhoneInput
+          className="mt-1"
+          value={quickPhoneField}
+          onChange={(next) => {
+            setQuickPhoneField(next);
+            setError("");
+          }}
+          autoFocus
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (quickMatch || quickReadyToCreate) && !createBusy) {
+              e.preventDefault();
+              continueQuick();
+            }
+          }}
+        />
       </label>
 
       {quickLookupBusy ? (
@@ -315,7 +322,7 @@ export function ConversationsStartChatModal({
                   continueQuick();
                 }
               }}
-              placeholder={quickPhone.trim() || t("contactEdit.fieldName")}
+              placeholder={quickPhoneField.input.trim() || t("contactEdit.fieldName")}
               className="mt-1 w-full rounded border border-gray-200 bg-white px-2 py-1.5 text-sm dark:border-ink-600 dark:bg-ink-900 dark:text-ink-100"
             />
           </label>
@@ -329,8 +336,8 @@ export function ConversationsStartChatModal({
             {!createBusy ? <ArrowRight className="h-4 w-4" /> : null}
           </button>
         </div>
-      ) : quickDigits.length > 0 && quickDigits.length < 7 ? (
-        <p className="text-xs text-gray-500 dark:text-ink-400">{t("conversations.startChatQuickPhoneTooShort")}</p>
+      ) : quickPhoneField.input.trim() && !quickPhoneField.valid ? (
+        <p className="text-xs text-amber-700 dark:text-amber-200">{t("contactPhone.invalid")}</p>
       ) : null}
     </div>
   );
@@ -401,18 +408,18 @@ export function ConversationsStartChatModal({
               className="mt-1 w-full rounded border border-gray-200 bg-white px-2 py-1.5 text-sm dark:border-ink-600 dark:bg-ink-900 dark:text-ink-100"
             />
           </label>
-          <label className="block text-xs font-medium text-gray-600 dark:text-ink-300">
+          <div className="block text-xs font-medium text-gray-600 dark:text-ink-300">
             {t("contactEdit.fieldPhone")}
-            <input
-              value={newPhone}
-              onChange={(e) => setNewPhone(e.target.value)}
-              className="mt-1 w-full rounded border border-gray-200 bg-white px-2 py-1.5 text-sm dark:border-ink-600 dark:bg-ink-900 dark:text-ink-100"
+            <ContactPhoneInput
+              className="mt-1"
+              value={newPhoneField}
+              onChange={setNewPhoneField}
             />
-          </label>
+          </div>
           <button
             type="button"
-            disabled={createBusy}
-            onClick={() => void createContact(newName, newPhone)}
+            disabled={createBusy || !newPhoneField.valid}
+            onClick={() => void createContact(newName, newPhoneField)}
             className="mt-1 w-full rounded-lg bg-brand-500 py-2 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-50"
           >
             {createBusy ? t("conversations.startChatCreating") : t("conversations.startChatCreateAndContinue")}
