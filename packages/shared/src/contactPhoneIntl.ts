@@ -121,6 +121,33 @@ export function splitE164ToCountryAndNational(e164: string): {
   return { country, nationalDigits };
 }
 
+/**
+ * Ao colar/digitar com `+` ou `00`, extrai país (DDI) e parte nacional — mesmo antes de E.164 completo.
+ */
+export function parseInternationalPhoneInput(raw: string): { iso: string; national: string } | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const digitsOnly = trimmed.replace(/\D/g, "");
+  const looksIntl = trimmed.includes("+") || digitsOnly.startsWith("00");
+  if (!looksIntl) return null;
+
+  const e164 = normalizeContactPhoneIntl(trimmed, { countryCallingCode: "55" });
+  if (e164) {
+    const split = splitE164ToCountryAndNational(e164);
+    if (split) return { iso: split.country.iso2, national: split.nationalDigits };
+  }
+
+  let compact = trimmed.replace(/[^\d+]/g, "");
+  if (compact.startsWith("00") && compact.length > 2) compact = `+${compact.slice(2)}`;
+  if (!compact.startsWith("+")) return null;
+
+  const country = detectCountryFromE164(compact);
+  if (!country) return null;
+  const allDigits = compact.slice(1).replace(/\D/g, "");
+  const national = allDigits.slice(country.callingCode.length);
+  return { iso: country.iso2, national };
+}
+
 function validateE164Shape(e164: string): boolean {
   if (!/^\+\d{8,15}$/.test(e164)) return false;
   return detectCountryFromE164(e164) != null;

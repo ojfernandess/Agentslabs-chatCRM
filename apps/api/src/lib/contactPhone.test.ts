@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { parseInternationalPhoneInput } from "@openconduit/shared";
 import { contactPhoneSearchTokens, normalizeContactPhone } from "./contactPhone.js";
 
 test("normalizeContactPhone accepts spaced Brazilian mobile +55 11 94802-7351", () => {
@@ -53,4 +54,15 @@ test("contactPhoneSearchTokens finds the stored E.164 from formatted Brazilian n
 
 test("normalizeContactPhone accepts Portuguese landline with +", () => {
   assert.equal(normalizeContactPhone("+351 21 394 8000"), "+351213948000");
+});
+
+test("parseInternationalPhoneInput detects US from pasted E.164", () => {
+  const parsed = parseInternationalPhoneInput("+1 (415) 555-2671");
+  assert.deepEqual(parsed, { iso: "US", national: "4155552671" });
+});
+
+test("parseInternationalPhoneInput detects country from partial + prefix", () => {
+  const parsed = parseInternationalPhoneInput("+55 11 9");
+  assert.equal(parsed?.iso, "BR");
+  assert.equal(parsed?.national, "119");
 });

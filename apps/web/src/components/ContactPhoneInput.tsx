@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
+import { ChevronDown } from "lucide-react";
 import {
   PHONE_COUNTRIES,
   normalizeContactPhoneIntl,
+  parseInternationalPhoneInput,
   phoneCountryByIso,
   phoneCountryCallingCode,
   phoneCountryFlagEmoji,
@@ -60,22 +62,6 @@ function resolveState(input: string, countryIso: string): ContactPhoneFieldState
   };
 }
 
-function detectCountryFromPaste(raw: string): { iso: string; national: string } | null {
-  const compact = raw.replace(/[^\d+]/g, "");
-  if (compact.startsWith("+")) {
-    const split = splitE164ToCountryAndNational(compact);
-    if (split) return { iso: split.country.iso2, national: split.nationalDigits };
-  }
-  if (raw.trim().replace(/\D/g, "").startsWith("00")) {
-    const e164 = normalizeContactPhoneIntl(raw, { countryCallingCode: "55" });
-    if (e164) {
-      const split = splitE164ToCountryAndNational(e164);
-      if (split) return { iso: split.country.iso2, national: split.nationalDigits };
-    }
-  }
-  return null;
-}
-
 export function ContactPhoneInput({
   value,
   onChange,
@@ -100,26 +86,44 @@ export function ContactPhoneInput({
   const { t } = useI18n();
   const [countryIso, setCountryIso] = useState(value.countryIso || defaultCountryIso);
   const [input, setInput] = useState(value.input);
+  const [countryOpen, setCountryOpen] = useState(false);
+  const countryPickerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setCountryIso(value.countryIso || defaultCountryIso);
     setInput(value.input);
   }, [value.countryIso, value.input, defaultCountryIso]);
 
+  useEffect(() => {
+    if (!countryOpen) return;
+    const onDoc = (e: MouseEvent) => {
+      if (countryPickerRef.current?.contains(e.target as Node)) return;
+      setCountryOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [countryOpen]);
+
   const previewE164 = useMemo(() => resolveState(input, countryIso).e164, [input, countryIso]);
 
-  const applyInput = (nextInput: string, nextIso = countryIso) => {
-    const pasted = detectCountryFromPaste(nextInput);
-    const iso = pasted?.iso ?? nextIso;
-    const national = pasted?.national ?? nextInput;
+  const commit = (national: string, iso: string) => {
     setCountryIso(iso);
     setInput(national);
     onChange(resolveState(national, iso));
   };
 
+  const applyRawInput = (nextInput: string) => {
+    const intl = parseInternationalPhoneInput(nextInput);
+    if (intl) {
+      commit(intl.national, intl.iso);
+      return;
+    }
+    commit(nextInput, countryIso);
+  };
+
   const onCountryChange = (iso: string) => {
-    setCountryIso(iso);
-    onChange(resolveState(input, iso));
+    setCountryOpen(false);
+    commit(input, iso);
   };
 
   const country = phoneCountryByIso(countryIso) ?? phoneCountryByIso("BR")!;
@@ -127,20 +131,28 @@ export function ContactPhoneInput({
   return (
     <div className={clsx("space-y-1", className)}>
       <div className="flex gap-2">
-        <div className="relative shrink-0">
-          <select
-            aria-label={t("contactPhone.countryLabel")}
-            value={countryIso}
+        <div ref={countryPickerRef} className="relative shrink-0">
+          <button
+            type="button"
             disabled={disabled}
-            onChange={(e) => onCountryChange(e.target.value)}
-            className="max-w-[7.5rem] appearance-none rounded-lg border border-gray-200 bg-white py-2 pl-2 pr-7 text-sm dark:border-ink-600 dark:bg-ink-950 dark:text-ink-100"
+            aria-label={t("contactPhone.countryLabel")}
+            aria-expanded={countryOpen}
+            onClick={() => setCountryOpen((open) => !open)}
+            className="flex min-w-[5.25rem] items-center gap-1 rounded-lg border border-gray-200 bg-white py-2 pl-2 pr-1.5 text-sm hover:bg-gray-50 disabled:opacity-50 dark:border-ink-600 dark:bg-ink-950 dark:hover:bg-ink-900"
           >
-            {SORTED_COUNTRIES.map((row) => (
-              <option key={row.iso2} value={row.iso2}>
-                {phoneCountryFlagEmoji(row.iso2)} +{row.callingCode}
-              </option>
-            ))}
-          </select>
+            <span
+              className="text-xl leading-none"
+              aria-hidden
+              title={country.name}
+            >
+              {phoneCountryFlagEmoji(countryIso)}
+            </span>
+            <span className="text-xs font-semibold text-gray-800 dark:text-ink-100">+{country.callingCode}</span>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-gray-500 dark:text-ink-400" />
+          </button>
+          {countryOpen ? (
+            <CountryPickerList onPick={onCountryChange} />
+          ) : null}
         </div>
         <input
           id={id}
@@ -149,7 +161,16 @@ export function ContactPhoneInput({
           autoFocus={autoFocus}
           disabled={disabled}
           value={input}
-          onChange={(e) => applyInput(e.target.value)}
+          onChange={(e) => applyRawInput(e.target.value)}
+          onPaste={(e) => {
+            const text = e.clipboardData.getData("text");
+            if (!text?.trim()) return;
+            const intl = parseInternationalPhoneInput(text);
+            if (intl) {
+              e.preventDefault();
+              commit(intl.national, intl.iso);
+            }
+          }}
           onKeyDown={onKeyDown}
           placeholder={country.iso2 === "BR" ? "(11) 99999-9999" : t("contactPhone.nationalPlaceholder")}
           className={clsx(
@@ -167,6 +188,31 @@ export function ContactPhoneInput({
           t("contactPhone.hint")
         )}
       </p>
+    </div>
+  );
+}
+
+function CountryPickerList({ onPick }: { onPick: (iso: string) => void }) {
+  return (
+    <div
+      className="absolute left-0 z-[100] mt-1 max-h-60 w-[min(18rem,calc(100vw-2rem))] overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-ink-600 dark:bg-ink-900"
+      role="listbox"
+    >
+      {SORTED_COUNTRIES.map((row) => (
+        <button
+          key={row.iso2}
+          type="button"
+          role="option"
+          onClick={() => onPick(row.iso2)}
+          className="flex w-full items-center gap-2 px-2.5 py-2 text-left text-sm hover:bg-gray-50 dark:hover:bg-ink-800"
+        >
+          <span className="w-7 shrink-0 text-center text-xl leading-none" aria-hidden>
+            {phoneCountryFlagEmoji(row.iso2)}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-gray-900 dark:text-ink-100">{row.name}</span>
+          <span className="shrink-0 text-xs font-medium text-gray-500 dark:text-ink-400">+{row.callingCode}</span>
+        </button>
+      ))}
     </div>
   );
 }
