@@ -214,6 +214,7 @@ Data de partida (checkout): 03/08/2026
 2 pessoas`;
   assert.equal(userMessageLooksLikeKnowledgeSeekingQuery(stay), false);
   assert.equal(isOperationalQuoteMessage(stay), true);
+  assert.equal(isOperationalQuoteMessage("Dia 11/12/2026 a 13/12/2026, 2 adultos"), true);
 });
 
 test("resolveKnowledgeSearchSkip on check-in even without flow slots", () => {

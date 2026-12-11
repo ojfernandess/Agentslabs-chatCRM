@@ -551,7 +551,8 @@ export function ensureDeliveringReply(input: EnsureDeliveringReplyInput): Ensure
       !handoffConfirmTurn &&
       !nfUnitKbTurn &&
       !nfDataCollectionTurn &&
-      !failedCallHuman
+      !failedCallHuman &&
+      !assistantIsQuoteAvailabilityConfirm(input.replyText)
     ) {
       return {
         reply: buildKnowledgeGapHandoffReply(),
@@ -569,6 +570,7 @@ export function ensureDeliveringReply(input: EnsureDeliveringReplyInput): Ensure
       !nfUnitKbTurn &&
       !nfDataCollectionTurn &&
       !failedCallHuman &&
+      !assistantIsQuoteAvailabilityConfirm(input.replyText) &&
       replyClaimsHumanTransfer(input.replyText) &&
       !callHumanSucceeded
     ) {
@@ -819,7 +821,8 @@ export function ensureDeliveringReply(input: EnsureDeliveringReplyInput): Ensure
     !nfUnitKbTurn &&
     !nfDataCollectionTurn &&
     !failedCallHuman &&
-    !callHumanSucceeded
+    !callHumanSucceeded &&
+    !assistantIsQuoteAvailabilityConfirm(input.replyText)
   ) {
     return {
       reply: buildKnowledgeGapHandoffReply(),

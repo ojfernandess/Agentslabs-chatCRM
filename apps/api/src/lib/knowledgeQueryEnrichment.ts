@@ -375,7 +375,7 @@ export function isOperationalQuoteMessage(userMessage: string): boolean {
   }
   if (
     /\d{1,2}[\/.\-]\d{1,2}/.test(t) &&
-    /\b(pessoas?|h[oó]spedes?|\d+\s*pessoas?)\b/i.test(t) &&
+    /\b(pessoas?|adultos?|crian[cç]as?|h[oó]spedes?|\d+\s*(?:pessoas?|adultos?))\b/i.test(t) &&
     !/\b(?:localizador|fazer\s+check[- ]?in|quero\s+check[- ]?in|verificar\s+reserva)\b/i.test(t)
   ) {
     return true;

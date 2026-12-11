@@ -10,6 +10,7 @@ import {
   assistantIsComplaintDataCollection,
   assistantIsReservationChannelPrompt,
   guestProvidesComplaintContext,
+  replyClaimsHumanTransfer,
 } from "./escalationTurnDetection.js";
 
 test("messageLooksLikeOperationalComplaint detects dirty room", () => {
@@ -116,4 +117,26 @@ test("shouldRequireCallHumanThisTurn after C13 data collection", () => {
     true,
   );
   assert.equal(guestProvidesComplaintContext("estou no audaar tech, quarto 45"), true);
+});
+
+test("replyClaimsHumanTransfer ignores Modelo C6 Confirm permission question", () => {
+  const c6Confirm = `Perfeito! Então temos:
+🏢 Propriedade: Hotel Brooklin
+📅 Data de chegada: 11/12/2026
+📅 Data de partida: 13/12/2026
+👤 Quantidade de pessoas: 2
+Está tudo certo? Posso encaminhar para nossa equipe?`;
+  assert.equal(replyClaimsHumanTransfer(c6Confirm), false);
+  assert.equal(replyClaimsHumanTransfer("Posso encaminhar para nossa equipe?"), false);
+});
+
+test("replyClaimsHumanTransfer detects promised handoff without call_human", () => {
+  assert.equal(
+    replyClaimsHumanTransfer("Entendi. Vou transferir você para a equipe de atendimento."),
+    true,
+  );
+  assert.equal(
+    replyClaimsHumanTransfer("Já encaminhei para nossa equipe de atendimento humano."),
+    true,
+  );
 });

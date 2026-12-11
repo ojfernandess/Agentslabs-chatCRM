@@ -4,6 +4,8 @@
  * `call_human` / `transfer_to_team` do prompt sejam executados via Tool Scheduler.
  */
 
+import { assistantIsQuoteAvailabilityConfirm } from "../core/confirmationTurnGuards.js";
+
 /** Reclamação operacional (quarto sujo, quebrado, etc.) — C13 fase de coleta ou escalonamento. */
 export function messageLooksLikeOperationalComplaint(userMessage?: string | null): boolean {
   const t = (userMessage ?? "").trim();
@@ -234,8 +236,15 @@ export function shouldRequireCallHumanThisTurn(opts: {
 export function replyClaimsHumanTransfer(text?: string | null): boolean {
   const t = (text ?? "").trim();
   if (!t) return false;
+  // Modelo C6 Confirm pergunta "Posso encaminhar…?" — não é promessa de handoff já feito.
+  if (assistantIsQuoteAvailabilityConfirm(t)) return false;
   return (
-    /\b(transferi\w*|encaminh\w*|vou transferir|equipe de atendimento dar[aá] continuidade)\b/i.test(t) ||
-    (/\btransferir\b/i.test(t) && /\batendimento|equipe|humano\b/i.test(t))
+    /\b(transferi\w*|j[aá]\s+encaminh\w*|vou\s+encaminh\w*|encaminhei\w*|vou transferir|equipe de atendimento dar[aá] continuidade)\b/i.test(
+      t,
+    ) ||
+    (/\btransferir\b/i.test(t) && /\batendimento|equipe|humano\b/i.test(t)) ||
+    (/\bencaminh\w*\b/i.test(t) &&
+      /\batendimento|equipe|humano\b/i.test(t) &&
+      !/\bposso\s+encaminh/i.test(t))
   );
 }

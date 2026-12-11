@@ -223,6 +223,24 @@ const C6_CONFIRM_MSG = `Perfeito! Então temos:
 👤 Quantidade de pessoas: 2
 Está tudo certo? Posso encaminhar para nossa equipe?`;
 
+test("ensureDeliveringReply keeps Modelo C6 Confirm when guest sends quote dates (no false escalation)", () => {
+  const result = ensureDeliveringReply({
+    replyText: C6_CONFIRM_MSG,
+    userMessage: "Dia 11/12/2026 a 13/12/2026, 2 adultos",
+    lastAssistantMessage:
+      "Ótimo! Agora me informe as datas de check-in e check-out e quantas pessoas.",
+    toolOutcomes: [
+      {
+        name: "buscar_conhecimento",
+        ok: true,
+        preview: "Política de cancelamento: consulte a equipe.",
+      },
+    ],
+  });
+  assert.equal(result.replaced, false, `unexpected synthesizer reason: ${result.reason}`);
+  assert.equal(result.reply, C6_CONFIRM_MSG);
+});
+
 test("ensureDeliveringReply blocks invented quote after C6 Confirm without call_human", () => {
   const invented = `Consultei a disponibilidade para o período informado - 02/08/2026 a 04/08/2026. Estas são as opções:
 
