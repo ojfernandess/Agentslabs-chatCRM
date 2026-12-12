@@ -233,15 +233,30 @@ export function assistantOfferedHumanHandoff(lastAssistantMessage?: string | nul
   );
 }
 
-/** Hc: `sim`/`ok` pós oferta de handoff → `call_human` obrigatório neste turno. */
+/** Última resposta seguiu orientação S1b (rever etapas / link portal / oferta de handoff). */
+export function assistantIsS1bDifficultyGuidance(lastAssistantMessage?: string | null): boolean {
+  const t = (lastAssistantMessage ?? "").trim();
+  if (!t) return false;
+  if (!/checkin\.audaar\.com\.br/i.test(t)) return false;
+  return (
+    assistantOfferedHumanHandoff(t) ||
+    /rever\s+(?:as\s+)?etapas|tente\s+novamente|frustrante|trav(?:a|ou)|dificuldade/i.test(t)
+  );
+}
+
+/** Hc / S1b passo 2 — `call_human` obrigatório neste turno. */
 export function shouldRequireCallHumanAfterHandoffOffer(opts: {
   userMessage?: string | null;
   lastAssistantMessage?: string | null;
 }): boolean {
-  return (
-    isShortAffirmativeConfirmation(opts.userMessage) &&
-    assistantOfferedHumanHandoff(opts.lastAssistantMessage)
-  );
+  const user = opts.userMessage;
+  const last = opts.lastAssistantMessage;
+  if (isExplicitHandoffDecline(user)) return false;
+  if (isHandoffOfferAffirmation(user) && assistantOfferedHumanHandoff(last)) return true;
+  if (!messageLooksLikeCheckInDifficulty(user)) return false;
+  if (assistantOfferedHumanHandoff(last)) return true;
+  if (assistantIsS1bDifficultyGuidance(last)) return true;
+  return false;
 }
 
 export function buildGenericHandoffConfirmReply(): string {
@@ -361,6 +376,43 @@ export function guestSelectedQuoteOption(opts: {
 export function isShortAffirmativeConfirmation(userMessage?: string | null): boolean {
   const msg = (userMessage ?? "").trim();
   return /^(sim|ok|okay|certo|confirmo|confirma|yes|yep|pode)$/i.test(msg);
+}
+
+/** Aceite de handoff (Hc / S1b passo 2) — além de sim/ok curto. */
+export function isHandoffOfferAffirmation(userMessage?: string | null): boolean {
+  const msg = (userMessage ?? "").trim();
+  if (!msg || msg.length > 120) return false;
+  if (isShortAffirmativeConfirmation(msg)) return true;
+  if (/^n[aã]o\b/i.test(msg) && !/\bn[aã]o\s+(?:consigo|ach)/i.test(msg)) return false;
+  return (
+    /^(quero falar com algu[eé]m|encaminh[ae]?|pode sim|quero sim|por favor encaminh)/i.test(msg) ||
+    /\b(quero|preciso)\s+falar\s+com\b[\s\S]{0,50}\b(algu[eé]m|atendimento|humano|pessoa)\b/i.test(
+      msg,
+    ) ||
+    /\b(?:pode|por favor)\s+encaminh/i.test(msg)
+  );
+}
+
+/** GATE S1b — dificuldade/travamento no check-in (≠ FAQ “como fazer”). */
+export function messageLooksLikeCheckInDifficulty(userMessage?: string | null): boolean {
+  const t = (userMessage ?? "").trim();
+  if (!t) return false;
+  if (/\bcomo\s+(?:funciona|é|fa[cç]o|fazer)\b/i.test(t)) return false;
+  return (
+    /\bn[aã]o\s+(?:estou\s+)?(?:consigo|consegu\w*)\b[\s\S]{0,80}\bcheck[- ]?in\b/i.test(t) ||
+    /\bn[aã]o\s+(?:estou\s+)?(?:consigo|consegu\w*)\b[\s\S]{0,40}\bcompletar\b/i.test(t) ||
+    /\bcheck[- ]?in\b[\s\S]{0,50}\b(?:trav|n[aã]o\s+(?:funciona|vai|passa)|erro|falhou)\b/i.test(t) ||
+    /\bn[aã]o\s+ach(?:o|ei|ar)\b[\s\S]{0,40}\blocalizador\b/i.test(t) ||
+    /\bn[aã]o\s+consigo\s+achar\b/i.test(t) ||
+    /\bn[aã]o\s+est[aá]\s+dando certo\b/i.test(t) ||
+    /\bproblema\b[\s\S]{0,50}\bcheck[- ]?in\b/i.test(t)
+  );
+}
+
+function isExplicitHandoffDecline(userMessage?: string | null): boolean {
+  const msg = (userMessage ?? "").trim();
+  if (!msg) return false;
+  return /^(n[aã]o|nao|nope|no)$/i.test(msg) || /^n[aã]o[,.\s]+(?:obrigad|valeu|preciso n[aã]o)/i.test(msg);
 }
 
 /**

@@ -7,6 +7,7 @@ import {
   assistantIsQuoteAbertura,
   assistantIsQuoteAvailabilityConfirm,
   assistantOfferedHumanHandoff,
+  messageLooksLikeCheckInDifficulty,
   shouldRequireCallHumanAfterHandoffOffer,
   guestSelectedQuoteOption,
   guestAsksQuoteCategoryInfo,
@@ -211,6 +212,24 @@ Se precisar de mais ajuda, posso encaminhar você para nossa equipe de atendimen
 test("assistantOfferedHumanHandoff detects Deseja que eu faça isso", () => {
   assert.equal(assistantOfferedHumanHandoff(C14_HANDOFF_OFFER), true);
   assert.equal(assistantOfferedHumanHandoff(C6_CONFIRM), false);
+});
+
+test("messageLooksLikeCheckInDifficulty detects consigo and localizador", () => {
+  assert.equal(messageLooksLikeCheckInDifficulty("Não consigo fazer o check in"), true);
+  assert.equal(messageLooksLikeCheckInDifficulty("Não acho o localizador"), true);
+  assert.equal(messageLooksLikeCheckInDifficulty("como faço o check-in?"), false);
+});
+
+test("shouldRequireCallHumanAfterHandoffOffer on continued S1b after portal guidance", () => {
+  const S1B_GUIDE = `Entendi — revise as etapas e tente novamente: https://checkin.audaar.com.br
+Se preferir, posso encaminhar você para nossa equipe. Deseja que eu faça isso?`;
+  assert.equal(
+    shouldRequireCallHumanAfterHandoffOffer({
+      lastAssistantMessage: S1B_GUIDE,
+      userMessage: "Não acho o localizador",
+    }),
+    true,
+  );
 });
 
 test("shouldRequireCallHumanAfterHandoffOffer on sim after handoff offer", () => {

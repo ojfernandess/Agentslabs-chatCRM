@@ -4,7 +4,11 @@
  * `call_human` / `transfer_to_team` do prompt sejam executados via Tool Scheduler.
  */
 
-import { assistantIsQuoteAvailabilityConfirm } from "../core/confirmationTurnGuards.js";
+import {
+  assistantIsQuoteAvailabilityConfirm,
+  isHandoffOfferAffirmation,
+  messageLooksLikeCheckInDifficulty,
+} from "../core/confirmationTurnGuards.js";
 
 /** Reclamação operacional (quarto sujo, quebrado, etc.) — C13 fase de coleta ou escalonamento. */
 export function messageLooksLikeOperationalComplaint(userMessage?: string | null): boolean {
@@ -43,22 +47,6 @@ export function messageLooksLikeHumanHandoffRequest(userMessage?: string | null)
  * Hóspede relata bloqueio de acesso (não consegue entrar, porta/portão/portaria travada).
  * ≠ FAQ "como funciona a entrada" (C5e/KB) · ≠ pedido operacional "liberar entrada" (C23).
  */
-/** Falha operacional no check-in digital (≠ FAQ “como fazer check-in”). */
-export function userMessageLooksLikeCheckInOperationalFailure(
-  userMessage?: string | null,
-): boolean {
-  const t = (userMessage ?? "").trim();
-  if (!t) return false;
-  if (/\bcomo\s+(?:funciona|é|fa[cç]o|fazer)\b/i.test(t)) return false;
-  return (
-    /\bn[aã]o\s+(?:estou\s+)?conseg\w*\b[\s\S]{0,60}\bcheck[- ]?in\b/i.test(t) ||
-    /\bproblema\b[\s\S]{0,50}\bcheck[- ]?in\b/i.test(t) ||
-    /\bcheck[- ]?in\b[\s\S]{0,50}\b(?:n[aã]o\s+(?:funciona|vai|passa)|deu erro|travou|falhou)\b/i.test(
-      t,
-    )
-  );
-}
-
 export function userMessageLooksLikeAccessBlockedProblem(userMessage?: string | null): boolean {
   const t = (userMessage ?? "").trim();
   if (!t) return false;
@@ -221,8 +209,8 @@ export function shouldRequireCallHumanThisTurn(opts: {
   // Bloqueio de acesso — não consegue entrar no estabelecimento/quarto.
   if (userMessageLooksLikeAccessBlockedProblem(msg)) return true;
 
-  // Check-in digital com falha — escalar à equipe.
-  if (userMessageLooksLikeCheckInOperationalFailure(msg)) return true;
+  // S1b passo 2 no mesmo turno: dificuldade + aceite explícito de handoff.
+  if (messageLooksLikeCheckInDifficulty(msg) && isHandoffOfferAffirmation(msg)) return true;
 
   // C24 — reserva direta/conosco após pergunta de canal (não OTA).
   if (
