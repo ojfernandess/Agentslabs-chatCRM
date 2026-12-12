@@ -71,6 +71,17 @@ test("messageLooksLikeHumanHandoffRequest accepts named attendant", () => {
   );
 });
 
+test("shouldRequireCallHumanThisTurn on reservation cancelled (C21)", () => {
+  assert.equal(
+    shouldRequireCallHumanThisTurn({ userMessage: "Minha reserva foi cancelada?" }),
+    true,
+  );
+  assert.equal(
+    shouldRequireCallHumanThisTurn({ userMessage: "a reserva está cancelada" }),
+    true,
+  );
+});
+
 test("shouldRequireCallHumanThisTurn on payment continuation without context", () => {
   assert.equal(
     shouldRequireCallHumanThisTurn({

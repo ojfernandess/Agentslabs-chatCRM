@@ -103,6 +103,8 @@ export function messageLooksLikeReservationPaymentOperational(
     return true;
   }
   if (/\b(?:bloqueio|cancelament).*\breserva\b/i.test(t)) return true;
+  if (/\breserva\b[\s\S]{0,60}\bcancelad[oa]\w*/i.test(t)) return true;
+  if (/\bcancelad[oa]\w*[\s\S]{0,60}\breserva\b/i.test(t)) return true;
   if (/\bj[aá]\s+paguei\b/i.test(t)) return true;
   return false;
 }
