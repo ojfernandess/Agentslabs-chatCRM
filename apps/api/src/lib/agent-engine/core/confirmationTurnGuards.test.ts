@@ -222,6 +222,20 @@ test("shouldRequireCallHumanAfterHandoffOffer on sim after handoff offer", () =>
     true,
   );
   assert.equal(
+    assistantOfferedHumanHandoff(
+      "Quer que eu encaminhe você para nossa equipe de atendimento?",
+    ),
+    true,
+  );
+  assert.equal(
+    shouldRequireCallHumanAfterHandoffOffer({
+      lastAssistantMessage:
+        "Quer que eu encaminhe você para nossa equipe de atendimento?",
+      userMessage: "sim",
+    }),
+    true,
+  );
+  assert.equal(
     shouldSuppressConfirmationExclusiveTools({
       lastAssistantMessage: C14_HANDOFF_OFFER,
       userMessage: "Sim",

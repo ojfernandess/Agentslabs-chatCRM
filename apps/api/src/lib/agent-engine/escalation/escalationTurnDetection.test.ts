@@ -38,6 +38,17 @@ test("userMessageLooksLikeAccessBlockedProblem detects blocked entry", () => {
   assert.equal(userMessageLooksLikeAccessBlockedProblem("podem liberar a entrada?"), false);
 });
 
+test("shouldRequireCallHumanThisTurn on check-in operational failure", () => {
+  assert.equal(
+    shouldRequireCallHumanThisTurn({ userMessage: "Não estou conseguindo fazer o check-in" }),
+    true,
+  );
+  assert.equal(
+    shouldRequireCallHumanThisTurn({ userMessage: "como faço o check-in online?" }),
+    false,
+  );
+});
+
 test("shouldRequireCallHumanThisTurn on access blocked problem", () => {
   assert.equal(
     shouldRequireCallHumanThisTurn({ userMessage: "não consigo entrar no estabelecimento" }),

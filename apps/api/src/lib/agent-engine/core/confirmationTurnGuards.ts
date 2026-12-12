@@ -223,6 +223,9 @@ export function assistantOfferedHumanHandoff(lastAssistantMessage?: string | nul
   return (
     /deseja que eu fa[cç]a isso\?/i.test(t) ||
     /deseja que eu encaminhe/i.test(t) ||
+    /deseja que eu transfira/i.test(t) ||
+    /quer que eu encaminhe/i.test(t) ||
+    /gostaria que eu (?:encaminhe|transferi)/i.test(t) ||
     (/posso encaminhar/i.test(t) &&
       /atendimento humano|equipe de atendimento/i.test(t) &&
       /\?/.test(t)) ||

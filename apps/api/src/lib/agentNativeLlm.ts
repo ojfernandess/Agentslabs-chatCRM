@@ -112,6 +112,12 @@ import {
   stripCallHumanFromSatisfiedNames,
 } from "./agent-engine/quote/quoteFlowSlots.js";
 import { shouldRequireCallHumanThisTurn } from "./agent-engine/escalation/escalationTurnDetection.js";
+import {
+  buildCallHumanRescueReason,
+  callHumanSucceededInOutcomes,
+  isEscalationHandoffSynthesizerReason,
+  shouldInvokeCallHumanRescue,
+} from "./agent-engine/escalation/escalationHandoffRescue.js";
 import { shouldRequireCallHumanAfterNfConfirmation } from "./unitKnowledgeFlow.js";
 import { isKnowledgeGapSynthesizerReason } from "./knowledgeGapHandoff.js";
 import { messageLooksLikeQuoteDiscountObjection } from "./agent-engine/quote/quoteAvailabilityReply.js";
@@ -2537,6 +2543,49 @@ async function generateNativeAgentReplyCore(input: {
     }
   }
 
+  const turnPolicyForRescue = resolveSpineCtx().promptContract.turnPolicy;
+  if (
+    historyOverride == null &&
+    !callHumanSucceededInOutcomes(toolRoundOutcomes) &&
+    shouldInvokeCallHumanRescue({
+      userMessage,
+      lastAssistantMessage: lastAssistantForPolicy,
+      flowSlots: sessionFlowSlots,
+      turnPolicy: turnPolicyForRescue,
+    })
+  ) {
+    try {
+      const handoff = await callHumanForConversationForOrg(prisma, {
+        organizationId,
+        conversationId: conversation.id,
+        reason: buildCallHumanRescueReason({ userMessage }),
+        userMessageSnippet: userMessage,
+        botId: bot.id,
+        log,
+      });
+      toolRoundOutcomes.push({
+        name: "call_human",
+        ok: true,
+        preview: JSON.stringify({ ok: true, message: handoff.payload.message }),
+        monitored: false,
+      });
+      sessionFlowSlots = appendSessionSatisfiedToolName(sessionFlowSlots, "call_human");
+      scheduledThisTurn = true;
+      refreshUnifiedSpine("schedule");
+      ex?.info(
+        { id: "handoff_rescue", name: "Handoff Rescue" },
+        "call_human pré-LLM — contrato/playbook exigia handoff",
+      );
+    } catch (err) {
+      log.warn({ err, conversationId: conversation.id }, "pre-LLM call_human rescue failed");
+      ex?.warn(
+        { id: "handoff_rescue", name: "Handoff Rescue" },
+        "Falha ao invocar call_human antes do LLM",
+        { stack: err instanceof Error ? err.stack : undefined },
+      );
+    }
+  }
+
   const runtimeOwnedReplyGuard =
     schedulerAppendix &&
     (effectiveToolMode === "runtime_owned" ||
@@ -3427,6 +3476,12 @@ async function generateNativeAgentReplyCore(input: {
     lastAssistantMessage: lastAssistantForPolicy,
     flowSlots: sessionFlowSlots,
   });
+  const handoffRescueTurn = shouldInvokeCallHumanRescue({
+    userMessage,
+    lastAssistantMessage: lastAssistantForPolicy,
+    flowSlots: sessionFlowSlots,
+    turnPolicy: turnPolicyForRescue,
+  });
   const shouldSynthesizeReply =
     toolRoundOutcomes.some((t) => t.ok) ||
     (toolRoundOutcomes.some(
@@ -3439,7 +3494,8 @@ async function generateNativeAgentReplyCore(input: {
       quoteChoiceTurn) ||
     quoteChoiceTurn ||
     quoteCategoryInfoTurn ||
-    quoteDiscountObjectionTurn;
+    quoteDiscountObjectionTurn ||
+    handoffRescueTurn;
   if (shouldSynthesizeReply) {
     const synthesized = ensureDeliveringReply({
       replyText,
@@ -3457,15 +3513,22 @@ async function generateNativeAgentReplyCore(input: {
         JSON.stringify({ reason: synthesized.reason, afterChars: replyText.length }),
       );
     }
-    if (
-      isKnowledgeGapSynthesizerReason(synthesized.reason) &&
-      !toolRoundOutcomes.some((t) => t.ok !== false && /^call_human$/i.test(t.name))
-    ) {
+    const rescueAfterSynth =
+      !callHumanSucceededInOutcomes(toolRoundOutcomes) &&
+      (isKnowledgeGapSynthesizerReason(synthesized.reason) ||
+        isEscalationHandoffSynthesizerReason(synthesized.reason) ||
+        handoffRescueTurn);
+    if (rescueAfterSynth) {
       try {
         const handoff = await callHumanForConversationForOrg(prisma, {
           organizationId,
           conversationId: conversation.id,
-          reason: "KB_GAP — informação ausente na base de conhecimento",
+          reason: isKnowledgeGapSynthesizerReason(synthesized.reason)
+            ? "KB_GAP — informação ausente na base de conhecimento"
+            : buildCallHumanRescueReason({
+                userMessage,
+                synthesizerReason: synthesized.reason,
+              }),
           userMessageSnippet: userMessage,
           botId: bot.id,
           log,
@@ -3476,15 +3539,18 @@ async function generateNativeAgentReplyCore(input: {
           preview: JSON.stringify({ ok: true, message: handoff.payload.message }),
           monitored: false,
         });
+        sessionFlowSlots = appendSessionSatisfiedToolName(sessionFlowSlots, "call_human");
         ex?.info(
-          { id: "knowledge_gap_handoff", name: "Knowledge Gap Handoff" },
-          "call_human automático após lacuna na base de conhecimento",
+          { id: "handoff_rescue", name: "Handoff Rescue" },
+          isKnowledgeGapSynthesizerReason(synthesized.reason)
+            ? "call_human automático após lacuna na base de conhecimento"
+            : "call_human automático após contrato/synthesizer de handoff",
         );
       } catch (err) {
-        log.warn({ err, conversationId: conversation.id }, "knowledge gap call_human rescue failed");
+        log.warn({ err, conversationId: conversation.id }, "call_human handoff rescue failed");
         ex?.warn(
-          { id: "knowledge_gap_handoff", name: "Knowledge Gap Handoff" },
-          "Falha ao invocar call_human após lacuna na KB",
+          { id: "handoff_rescue", name: "Handoff Rescue" },
+          "Falha ao invocar call_human no rescue pós-synthesizer",
           { stack: err instanceof Error ? err.stack : undefined },
         );
       }
