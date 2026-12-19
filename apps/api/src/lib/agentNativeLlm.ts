@@ -118,7 +118,16 @@ import {
   isEscalationHandoffSynthesizerReason,
   shouldInvokeCallHumanRescue,
 } from "./agent-engine/escalation/escalationHandoffRescue.js";
-import { shouldRequireCallHumanAfterNfConfirmation } from "./unitKnowledgeFlow.js";
+import {
+  resolveEstablishmentInConversation,
+  shouldRequireCallHumanAfterNfConfirmation,
+  unitKbTurnNeedsEstablishmentCollection,
+} from "./unitKnowledgeFlow.js";
+import {
+  applyKnowledgeGroundingRescue,
+  buildUnitKbCollectionGuardAppendix,
+  filterKnowledgeSnippetsForEstablishment,
+} from "./knowledgeReplyGrounding.js";
 import { isKnowledgeGapSynthesizerReason } from "./knowledgeGapHandoff.js";
 import { messageLooksLikeQuoteDiscountObjection } from "./agent-engine/quote/quoteAvailabilityReply.js";
 import {
@@ -784,6 +793,7 @@ export function buildDeterministicReplyFromKnowledge(input: {
   userMessage: string;
   proactiveAppendix?: string;
   toolOutcomes?: NativeToolRoundOutcome[];
+  establishmentName?: string | null;
 }): string {
   const snippets: string[] = [];
   for (const t of input.toolOutcomes ?? []) {
@@ -794,7 +804,10 @@ export function buildDeterministicReplyFromKnowledge(input: {
   if (snippets.length === 0 && input.proactiveAppendix) {
     snippets.push(...extractSnippetsFromProactiveAppendix(input.proactiveAppendix));
   }
-  const unique = [...new Set(snippets.map((s) => s.trim()).filter(Boolean))].slice(0, 2);
+  let unique = [...new Set(snippets.map((s) => s.trim()).filter(Boolean))].slice(0, 2);
+  if (input.establishmentName?.trim()) {
+    unique = filterKnowledgeSnippetsForEstablishment(unique, input.establishmentName).slice(0, 2);
+  }
   if (unique.length === 0) {
     return (
       "Consultei a base de conhecimento sobre o seu pedido, mas não consegui montar uma resposta clara neste momento. " +
@@ -2077,6 +2090,15 @@ async function generateNativeAgentReplyCore(input: {
     }
   }
 
+  const unitKbPendingEstablishment = unitKbTurnNeedsEstablishmentCollection({
+    userMessage,
+    lastAssistantMessage,
+    flowSlots: automationCtx.state.flowSlots ?? {},
+  });
+  if (unitKbPendingEstablishment) {
+    kbProactiveAppendix = "";
+  }
+
   ex?.debug(
     { id: "rag", name: "Base de conhecimento" },
     "Appendix proactivo preparado",
@@ -2138,7 +2160,10 @@ async function generateNativeAgentReplyCore(input: {
       "- `call_human`: **apenas** se o cliente pedir humano/atendente **ou** se, depois de `buscar_conhecimento`, não for possível responder com verdade — **não** use para perguntas factuais que a base já cobre." +
       customToolPreamble;
 
+  const unitKbCollectionGuard = unitKbPendingEstablishment ? buildUnitKbCollectionGuardAppendix() : "";
+
   const serverKbGuard =
+    unitKbCollectionGuard +
     (proactiveCoversQuery
       ? "\n\n[OpenConduit — precedência sobre instruções conflituantes no prompt do agente]\n" +
         "A secção «Base de conhecimento» acima contém o resultado da pesquisa automática para a última mensagem do cliente. " +
@@ -3781,6 +3806,38 @@ async function generateNativeAgentReplyCore(input: {
             toolPreview: signal.toolPreview?.slice(0, 500),
             replyPreview: signal.replyPreview?.slice(0, 500),
             suggestedActions: signal.suggestedActions,
+          },
+        },
+      );
+    }
+
+    const groundingEstablishment = resolveEstablishmentInConversation({
+      userMessage,
+      lastAssistantMessage: lastAssistantForPolicy,
+      flowSlots: sessionFlowSlots,
+    });
+    const groundingRescue = applyKnowledgeGroundingRescue({
+      replyText,
+      qualitySignals,
+      toolOutcomes: toolRoundOutcomes,
+      configuredStallMessages,
+      groundedReply: buildDeterministicReplyFromKnowledge({
+        userMessage,
+        proactiveAppendix: kbProactiveAppendix,
+        toolOutcomes: toolRoundOutcomes,
+        establishmentName: groundingEstablishment,
+      }),
+    });
+    if (groundingRescue.applied) {
+      replyText = groundingRescue.replyText;
+      ex?.warn(
+        { id: "kb_grounding", name: "KB Grounding Rescue" },
+        "Resposta substituída por síntese determinística da base de conhecimento",
+        {
+          output: {
+            reason: groundingRescue.reason,
+            establishment: groundingEstablishment ?? undefined,
+            afterChars: replyText.length,
           },
         },
       );

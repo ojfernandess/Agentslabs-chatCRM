@@ -31,6 +31,7 @@ const TOPIC_SYNONYMS: Record<string, string[]> = {
   checkin: ["check-in", "check in", "checkin", "entrada"],
   checkout: ["checkout", "check-out", "check out", "saída", "partida", "procedimento de checkout"],
   quartos: ["quarto", "quartos", "categorias", "suite", "suíte", "suites", "acomodação", "acomodacao", "capacidade", "camas"],
+  andar: ["andar", "andares", "piso", "pisos", "floor", "elevador", "escadas"],
   localizacao: ["localização", "localizacao", "endereço", "endereco", "onde fica", "como chegar", "proximidades"],
   preco: ["preço", "preco", "valor", "diária", "diaria", "tarifa", "custo"],
   politica: ["política", "politica", "políticas", "regras", "proibido", "permitido", "funcionamento"],

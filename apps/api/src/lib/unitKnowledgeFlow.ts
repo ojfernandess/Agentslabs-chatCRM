@@ -133,6 +133,8 @@ export function userMessageLooksLikeUnitFactualWithEstablishmentNamed(
       !/\bcheck[\s-]?in\b/i.test(msg)) ||
     (/\b(quarto|categorias?|su[ií]tes?|acomoda[cç][aã]o|tipos?\s+de\s+quarto)\b/i.test(msg) &&
       /\b(qual|quais|quantos?|tipos?|categorias?)\b/i.test(msg)) ||
+    /\b(qual|quais)\s+(?:o\s+)?(?:andar|piso)\b/i.test(msg) ||
+    /\b(?:andar|piso)\s+(?:da|do|dessa|desse)\s+(?:su[ií]te|quarto)\b/i.test(msg) ||
     (/\b(pol[ií]tica|pol[ií]ticas|regras?|cancelamento|reembolso)\b/i.test(msg) &&
       /\b(qual|quais|como)\b/i.test(msg))
   );
