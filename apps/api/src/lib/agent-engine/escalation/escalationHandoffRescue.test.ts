@@ -32,3 +32,13 @@ test("shouldInvokeCallHumanRescue on explicit atendimento request", () => {
     true,
   );
 });
+
+test("shouldInvokeCallHumanRescue on Me passe para um humano", () => {
+  assert.equal(
+    shouldInvokeCallHumanRescue({
+      userMessage: "Me passe para um humano.",
+      lastAssistantMessage: "Boa noite! Como posso ajudar?",
+    }),
+    true,
+  );
+});

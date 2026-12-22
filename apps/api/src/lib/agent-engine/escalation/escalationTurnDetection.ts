@@ -38,6 +38,12 @@ export function messageLooksLikeHumanHandoffRequest(userMessage?: string | null)
     /\b(?:me )?(?:transfere|transfer[ei]|encaminh)[ae]?\b[\s\S]{0,40}\b(?:humano|atendente|atendimento|equipe)\b/i.test(
       t,
     ) ||
+    /\b(?:me\s+)?(?:passe|passa|passar)\b[\s\S]{0,40}\b(?:humano|atendente|atendimento|pessoa|gente|operador)\b/i.test(
+      t,
+    ) ||
+    /\b(?:me\s+)?(?:coloc\w*|conect\w*|liga\w*)\b[\s\S]{0,40}\b(?:humano|atendente|atendimento|pessoa|gente|operador)\b/i.test(
+      t,
+    ) ||
     /\bpreciso falar com\b/i.test(t) ||
     /\batendimento humano\b/i.test(t)
   );

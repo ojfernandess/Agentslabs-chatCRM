@@ -111,7 +111,10 @@ import {
   mergeQuoteFlowSlotsFromConversation,
   stripCallHumanFromSatisfiedNames,
 } from "./agent-engine/quote/quoteFlowSlots.js";
-import { shouldRequireCallHumanThisTurn } from "./agent-engine/escalation/escalationTurnDetection.js";
+import {
+  replyClaimsHumanTransfer,
+  shouldRequireCallHumanThisTurn,
+} from "./agent-engine/escalation/escalationTurnDetection.js";
 import {
   buildCallHumanRescueReason,
   callHumanSucceededInOutcomes,
@@ -3600,6 +3603,44 @@ async function generateNativeAgentReplyCore(input: {
           JSON.stringify({ reason: "deterministic_fallback", afterChars: replyText.length }),
         );
       }
+    }
+  }
+
+  if (
+    historyOverride == null &&
+    !callHumanSucceededInOutcomes(toolRoundOutcomes) &&
+    replyClaimsHumanTransfer(replyText)
+  ) {
+    try {
+      const handoff = await callHumanForConversationForOrg(prisma, {
+        organizationId,
+        conversationId: conversation.id,
+        reason: buildCallHumanRescueReason({
+          userMessage,
+          synthesizerReason: "escalation_call_human_missing",
+        }),
+        userMessageSnippet: userMessage,
+        botId: bot.id,
+        log,
+      });
+      toolRoundOutcomes.push({
+        name: "call_human",
+        ok: true,
+        preview: JSON.stringify({ ok: true, message: handoff.payload.message }),
+        monitored: false,
+      });
+      sessionFlowSlots = appendSessionSatisfiedToolName(sessionFlowSlots, "call_human");
+      ex?.info(
+        { id: "handoff_rescue", name: "Handoff Rescue" },
+        "call_human pós-LLM — resposta prometeu handoff sem tool",
+      );
+    } catch (err) {
+      log.warn({ err, conversationId: conversation.id }, "post-LLM replyClaimsHumanTransfer rescue failed");
+      ex?.warn(
+        { id: "handoff_rescue", name: "Handoff Rescue" },
+        "Falha ao invocar call_human após texto de transferência sem tool",
+        { stack: err instanceof Error ? err.stack : undefined },
+      );
     }
   }
 

@@ -23,6 +23,11 @@ test("messageLooksLikeHumanHandoffRequest accepts atendimento wording", () => {
   assert.equal(messageLooksLikeHumanHandoffRequest("quero um atendente"), true);
 });
 
+test("messageLooksLikeHumanHandoffRequest accepts passe para humano", () => {
+  assert.equal(messageLooksLikeHumanHandoffRequest("Me passe para um humano."), true);
+  assert.equal(messageLooksLikeHumanHandoffRequest("passa para atendimento"), true);
+});
+
 test("shouldRequireCallHumanThisTurn on explicit human request", () => {
   assert.equal(shouldRequireCallHumanThisTurn({ userMessage: "falar com atendimento" }), true);
   assert.equal(shouldRequireCallHumanThisTurn({ userMessage: "meu quarto está sujo" }), false);
