@@ -111,16 +111,17 @@ import {
   mergeQuoteFlowSlotsFromConversation,
   stripCallHumanFromSatisfiedNames,
 } from "./agent-engine/quote/quoteFlowSlots.js";
-import {
-  replyClaimsHumanTransfer,
-  shouldRequireCallHumanThisTurn,
-} from "./agent-engine/escalation/escalationTurnDetection.js";
+import { shouldRequireCallHumanThisTurn } from "./agent-engine/escalation/escalationTurnDetection.js";
 import {
   buildCallHumanRescueReason,
   callHumanSucceededInOutcomes,
   isEscalationHandoffSynthesizerReason,
   shouldInvokeCallHumanRescue,
 } from "./agent-engine/escalation/escalationHandoffRescue.js";
+import {
+  analyzePromisedHandoffGap,
+  buildPromisedHandoffRescueReason,
+} from "./agent-engine/escalation/promisedHandoffEnforcement.js";
 import {
   resolveEstablishmentInConversation,
   shouldRequireCallHumanAfterNfConfirmation,
@@ -2572,21 +2573,22 @@ async function generateNativeAgentReplyCore(input: {
   }
 
   const turnPolicyForRescue = resolveSpineCtx().promptContract.turnPolicy;
-  if (
-    historyOverride == null &&
-    !callHumanSucceededInOutcomes(toolRoundOutcomes) &&
-    shouldInvokeCallHumanRescue({
-      userMessage,
-      lastAssistantMessage: lastAssistantForPolicy,
-      flowSlots: sessionFlowSlots,
-      turnPolicy: turnPolicyForRescue,
-    })
-  ) {
+  const preLlmHandoffGap = analyzePromisedHandoffGap({
+    userMessage,
+    lastAssistantMessage: lastAssistantForPolicy,
+    flowSlots: sessionFlowSlots,
+    turnPolicy: turnPolicyForRescue,
+    toolOutcomes: toolRoundOutcomes,
+  });
+  if (historyOverride == null && preLlmHandoffGap.required) {
     try {
       const handoff = await callHumanForConversationForOrg(prisma, {
         organizationId,
         conversationId: conversation.id,
-        reason: buildCallHumanRescueReason({ userMessage }),
+        reason: buildPromisedHandoffRescueReason({
+          userMessage,
+          trigger: preLlmHandoffGap.trigger,
+        }),
         userMessageSnippet: userMessage,
         botId: bot.id,
         log,
@@ -3504,12 +3506,15 @@ async function generateNativeAgentReplyCore(input: {
     lastAssistantMessage: lastAssistantForPolicy,
     flowSlots: sessionFlowSlots,
   });
-  const handoffRescueTurn = shouldInvokeCallHumanRescue({
+  const postLlmHandoffGap = analyzePromisedHandoffGap({
     userMessage,
+    replyText,
     lastAssistantMessage: lastAssistantForPolicy,
     flowSlots: sessionFlowSlots,
     turnPolicy: turnPolicyForRescue,
+    toolOutcomes: toolRoundOutcomes,
   });
+  const handoffRescueTurn = postLlmHandoffGap.required;
   const shouldSynthesizeReply =
     toolRoundOutcomes.some((t) => t.ok) ||
     (toolRoundOutcomes.some(
@@ -3606,17 +3611,22 @@ async function generateNativeAgentReplyCore(input: {
     }
   }
 
-  if (
-    historyOverride == null &&
-    !callHumanSucceededInOutcomes(toolRoundOutcomes) &&
-    replyClaimsHumanTransfer(replyText)
-  ) {
+  const finalHandoffGap = analyzePromisedHandoffGap({
+    userMessage,
+    replyText,
+    lastAssistantMessage: lastAssistantForPolicy,
+    flowSlots: sessionFlowSlots,
+    turnPolicy: turnPolicyForRescue,
+    toolOutcomes: toolRoundOutcomes,
+  });
+  if (historyOverride == null && finalHandoffGap.required) {
     try {
       const handoff = await callHumanForConversationForOrg(prisma, {
         organizationId,
         conversationId: conversation.id,
-        reason: buildCallHumanRescueReason({
+        reason: buildPromisedHandoffRescueReason({
           userMessage,
+          trigger: finalHandoffGap.trigger,
           synthesizerReason: "escalation_call_human_missing",
         }),
         userMessageSnippet: userMessage,
@@ -3632,13 +3642,15 @@ async function generateNativeAgentReplyCore(input: {
       sessionFlowSlots = appendSessionSatisfiedToolName(sessionFlowSlots, "call_human");
       ex?.info(
         { id: "handoff_rescue", name: "Handoff Rescue" },
-        "call_human pós-LLM — resposta prometeu handoff sem tool",
+        finalHandoffGap.trigger === "reply_promises_transfer"
+          ? "call_human pós-LLM — resposta prometeu handoff sem tool"
+          : "call_human pós-LLM — contrato/playbook exigia handoff",
       );
     } catch (err) {
-      log.warn({ err, conversationId: conversation.id }, "post-LLM replyClaimsHumanTransfer rescue failed");
+      log.warn({ err, conversationId: conversation.id }, "post-LLM promised handoff rescue failed");
       ex?.warn(
         { id: "handoff_rescue", name: "Handoff Rescue" },
-        "Falha ao invocar call_human após texto de transferência sem tool",
+        "Falha ao invocar call_human no enforcement pós-LLM",
         { stack: err instanceof Error ? err.stack : undefined },
       );
     }

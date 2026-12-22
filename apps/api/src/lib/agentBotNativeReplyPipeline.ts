@@ -40,6 +40,10 @@ import {
   shouldInvokeAutomaticHandoff,
 } from "./agentHandoffTurnGuards.js";
 import type { NativeAgentCoreResult } from "./agentNativeLlm.js";
+import {
+  analyzePromisedHandoffGap,
+  buildPromisedHandoffRescueReason,
+} from "./agent-engine/escalation/promisedHandoffEnforcement.js";
 
 function parseEscalationTransferMessage(behaviorConfig: unknown): string {
   if (!behaviorConfig || typeof behaviorConfig !== "object") return "";
@@ -367,9 +371,52 @@ export async function runNativeAgentReplyAndDeliver(input: {
       return;
     }
 
-    const replyText = replyResult.reply;
+    let replyText = replyResult.reply;
     const clientStreamDelivered = replyResult.clientStreamDelivered === true;
-    const toolOutcomes = replyResult.toolOutcomes ?? [];
+    let toolOutcomes = replyResult.toolOutcomes ?? [];
+
+    const outboundHandoffGap = analyzePromisedHandoffGap({
+      userMessage,
+      replyText,
+      toolOutcomes,
+    });
+    if (outboundHandoffGap.required) {
+      try {
+        await callHumanForConversationForOrg(prisma, {
+          organizationId,
+          conversationId: conversation.id,
+          reason: buildPromisedHandoffRescueReason({
+            userMessage,
+            trigger: outboundHandoffGap.trigger,
+            synthesizerReason: "escalation_call_human_missing",
+          }),
+          userMessageSnippet: userMessage,
+          botId: bot.id,
+          log,
+        });
+        toolOutcomes = [
+          ...toolOutcomes,
+          {
+            name: "call_human",
+            ok: true,
+            preview: JSON.stringify({ ok: true, enforced: "pre_outbound" }),
+          },
+        ];
+        exLog.info(
+          { id: "handoff_rescue", name: "Handoff Rescue" },
+          outboundHandoffGap.trigger === "reply_promises_transfer"
+            ? "call_human pré-entrega — texto prometeu handoff sem tool no turno"
+            : "call_human pré-entrega — pedido/contrato de handoff sem tool no turno",
+        );
+      } catch (err) {
+        log.warn({ err, conversationId: conversation.id }, "pre-outbound promised handoff enforcement failed");
+        exLog.warn(
+          { id: "handoff_rescue", name: "Handoff Rescue" },
+          "Falha no enforcement pré-entrega de call_human",
+          { stack: err instanceof Error ? err.stack : undefined },
+        );
+      }
+    }
 
     const handoffAfter = await prisma.conversation.findFirst({
       where: { id: conversation.id },

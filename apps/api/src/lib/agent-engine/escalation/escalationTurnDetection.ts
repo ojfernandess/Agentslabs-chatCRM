@@ -45,7 +45,11 @@ export function messageLooksLikeHumanHandoffRequest(userMessage?: string | null)
       t,
     ) ||
     /\bpreciso falar com\b/i.test(t) ||
-    /\batendimento humano\b/i.test(t)
+    /\batendimento humano\b/i.test(t) ||
+    /\b(?:preciso|quero|solicito|gostaria)\s+(?:de\s+)?suporte\s+humano\b/i.test(t) ||
+    /\bfalar\s+com\s+suporte\b/i.test(t) ||
+    /\b(?:atendente|pessoa)\s+real\b/i.test(t) ||
+    /\b(?:humano|atendente)\s+de\s+verdade\b/i.test(t)
   );
 }
 
@@ -253,13 +257,29 @@ export function replyClaimsHumanTransfer(text?: string | null): boolean {
   if (!t) return false;
   // Modelo C6 Confirm pergunta "Posso encaminhar…?" — não é promessa de handoff já feito.
   if (assistantIsQuoteAvailabilityConfirm(t)) return false;
+  if (/\bposso\s+(?:encaminh|transferir)/i.test(t)) return false;
+  if (/\bdeseja\s+que\s+eu\s+(?:encaminh|transferir)/i.test(t)) return false;
+  if (/\bquer\s+que\s+eu\s+(?:encaminh|transferir)/i.test(t)) return false;
+
+  const humanCtx = /\b(?:humano|atendente|atendimento|equipe|suporte|operador)\b/i;
+
   return (
     /\b(transferi\w*|j[aá]\s+encaminh\w*|vou\s+encaminh\w*|encaminhei\w*|vou transferir|equipe de atendimento dar[aá] continuidade)\b/i.test(
       t,
     ) ||
-    (/\btransferir\b/i.test(t) && /\batendimento|equipe|humano\b/i.test(t)) ||
-    (/\bencaminh\w*\b/i.test(t) &&
-      /\batendimento|equipe|humano\b/i.test(t) &&
-      !/\bposso\s+encaminh/i.test(t))
+    (/\btransferir\b/i.test(t) && humanCtx.test(t)) ||
+    (/\bencaminh\w*\b/i.test(t) && humanCtx.test(t)) ||
+    /\b(?:estou\s+)?(?:transferindo|encaminhando|direcionando|conectando)\b[\s\S]{0,50}\b(?:humano|atendente|atendimento|equipe|suporte|você|voce)\b/i.test(
+      t,
+    ) ||
+    /\bvou\s+(?:te\s+|lhe\s+|você\s+|voce\s+)?(?:direcionar|conectar|colocar|passar|transferir|encaminhar)\b[\s\S]{0,55}\b(?:humano|atendente|atendimento|equipe|suporte)\b/i.test(
+      t,
+    ) ||
+    /\bem\s+(?:breve|instantes|um\s+momento)\b[\s\S]{0,70}\b(?:atendente|equipe|humano|suporte)\b/i.test(t) ||
+    /\b(?:aguarde|espere)(?:\s+um\s+instante)?\b[\s\S]{0,70}\b(?:atendente|equipe|humano|transferência|transferencia|suporte)\b/i.test(
+      t,
+    ) ||
+    /\bpara\s+(?:o\s+)?atendimento\s+humano\b/i.test(t) ||
+    /\bnoss[oa]\s+equipe\s+de\s+atendimento\b[\s\S]{0,50}\b(?:vai|irá|ira|assumir|atender|continuar)\b/i.test(t)
   );
 }

@@ -28,6 +28,26 @@ test("messageLooksLikeHumanHandoffRequest accepts passe para humano", () => {
   assert.equal(messageLooksLikeHumanHandoffRequest("passa para atendimento"), true);
 });
 
+test("messageLooksLikeHumanHandoffRequest accepts suporte humano", () => {
+  assert.equal(messageLooksLikeHumanHandoffRequest("Preciso de suporte humano"), true);
+});
+
+test("shouldRequireCallHumanThisTurn on Preciso de suporte humano", () => {
+  assert.equal(shouldRequireCallHumanThisTurn({ userMessage: "Preciso de suporte humano" }), true);
+});
+
+test("replyClaimsHumanTransfer detects vou direcionar and aguarde atendente", () => {
+  assert.equal(
+    replyClaimsHumanTransfer("Vou te direcionar para o atendimento humano agora."),
+    true,
+  );
+  assert.equal(
+    replyClaimsHumanTransfer("Aguarde um instante, um atendente vai te responder."),
+    true,
+  );
+  assert.equal(replyClaimsHumanTransfer("Posso encaminhar para nossa equipe?"), false);
+});
+
 test("shouldRequireCallHumanThisTurn on explicit human request", () => {
   assert.equal(shouldRequireCallHumanThisTurn({ userMessage: "falar com atendimento" }), true);
   assert.equal(shouldRequireCallHumanThisTurn({ userMessage: "meu quarto está sujo" }), false);
