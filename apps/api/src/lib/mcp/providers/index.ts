@@ -21,6 +21,7 @@ import { turnProvider, contractProvider } from "./turnContractProvider.js";
 import { architectureGovernanceProvider } from "./architectureGovernanceProvider.js";
 import { webhookProvider } from "./webhookProvider.js";
 import { nvoipProvider } from "./nvoipProvider.js";
+import { agentTestProvider } from "./agentTestProvider.js";
 
 let initialized = false;
 
@@ -47,5 +48,6 @@ export function initMcpProviders(): void {
   registerMcpProvider(architectureGovernanceProvider);
   registerMcpProvider(webhookProvider);
   registerMcpProvider(nvoipProvider);
+  registerMcpProvider(agentTestProvider);
   initialized = true;
 }

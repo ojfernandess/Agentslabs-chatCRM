@@ -6,6 +6,7 @@ import { initMcpProviders } from "../lib/mcp/providers/index.js";
 import { resolveMcpAuth } from "../lib/mcp/auth/resolveMcpAuth.js";
 import { handleMcpHttpRequest } from "../lib/mcp/transport/McpSessionManager.js";
 import { createNvoipMcpServer } from "../lib/mcp/server/createNvoipMcpServer.js";
+import { createAgentQaMcpServer } from "../lib/mcp/server/createAgentQaMcpServer.js";
 import {
   createMcpAccessToken,
   listMcpAccessTokensForSuperAdmin,
@@ -86,6 +87,17 @@ export async function mcpRoutes(app: FastifyInstance): Promise<void> {
     await handleMcpHttpRequest(request.raw, reply.raw, auth, undefined, createNvoipMcpServer);
     reply.hijack();
   });
+
+  /** Agent QA MCP — teste de fluxos e diagnóstico de conversas */
+  for (const method of ["post", "get", "delete"] as const) {
+    app[method]("/agent-qa", async (request, reply) => {
+      const auth = await mcpAuthOr401(request, reply);
+      if (!auth) return;
+      const body = method === "post" ? request.body : undefined;
+      await handleMcpHttpRequest(request.raw, reply.raw, auth, body, createAgentQaMcpServer);
+      reply.hijack();
+    });
+  }
 
   /** Super admin: criar token MCP para inspecionar um tenant */
   app.post("/tokens", { preHandler: [authenticate, requireSuperAdmin] }, async (request, reply) => {

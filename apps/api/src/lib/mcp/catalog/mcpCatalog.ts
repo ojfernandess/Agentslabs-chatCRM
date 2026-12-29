@@ -59,6 +59,7 @@ const OPENNEXO_PROVIDERS: McpCatalogProvider[] = [
   { domain: "architecture", description: "Governança arquitetural (ADR/RCA)" },
   { domain: "webhook", description: "Webhooks WhatsApp inbound" },
   { domain: "nvoip", description: "Integração Nvoip (voz, SMS, WhatsApp)" },
+  { domain: "agent_test", description: "QA de agentes — análise de conversas e cenários" },
 ];
 
 const OPENNEXO_TOOLS: McpCatalogTool[] = [
@@ -188,6 +189,38 @@ export function getMcpCatalog(): { servers: McpCatalogServer[]; endpoint: string
         category: "observability",
         accent: "sky",
         cursorConfigKey: "langfuse",
+      },
+      {
+        id: "agent-qa",
+        name: "OpenConduit Agent QA MCP",
+        tagline: "Teste de chatbot, fluxos e correções",
+        description:
+          "Servidor MCP para QA operacional: analisa conversas e execuções (tools ignoradas, loops, handoff, endereço sem KB), executa cenários dry-run via simulador e sugere correções em prompt/KB/config.",
+        transport: "stdio-bridge",
+        access: "super_admin",
+        auth: ["OPENNEXO_MCP_TOKEN ou AGENT_QA_MCP_TOKEN (ocm_*)"],
+        endpoint: `${endpoint}/agent-qa`,
+        entrypoint:
+          "apps/api/src/mcp-agent-qa-http-bridge.ts (Cursor) · apps/api/src/mcp-agent-qa-stdio.ts (local com DB)",
+        envVars: ["OPENNEXO_MCP_TOKEN", "AGENT_QA_MCP_TOKEN", "AGENT_QA_MCP_URL (opcional)"],
+        tools: [
+          { name: "analyze_conversation", description: "QA report for a conversationId", domain: "agent_test" },
+          { name: "analyze_execution", description: "QA report for one execution", domain: "agent_test" },
+          { name: "list_qa_scenarios", description: "Built-in test scenarios", domain: "agent_test" },
+          { name: "run_qa_scenario", description: "Dry-run scenario against a bot", domain: "agent_test", write: true },
+          { name: "suggest_corrections", description: "Suggested fixes from analysis", domain: "agent_test" },
+        ],
+        resources: [
+          {
+            name: "qa_scenario",
+            uri: "opennexo://agent_test/scenario/{scenarioId}",
+            description: "Scenario definition",
+          },
+        ],
+        providers: [{ domain: "agent_test", description: "Agent QA / test harness" }],
+        category: "platform",
+        accent: "amber",
+        cursorConfigKey: "openconduit-agent-qa",
       },
     ],
   };

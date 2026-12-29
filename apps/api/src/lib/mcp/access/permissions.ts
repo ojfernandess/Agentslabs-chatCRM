@@ -33,6 +33,8 @@ export const MCP_ROLE_PERMISSIONS: Record<Exclude<McpRole, "custom">, McpPermiss
     "audit:read",
     "webhook:read",
     "nvoip:read",
+    "agent_test:read",
+    "agent_test:run",
   ],
   developer: [
     "agents:read",
@@ -64,6 +66,8 @@ export const MCP_ROLE_PERMISSIONS: Record<Exclude<McpRole, "custom">, McpPermiss
     "architecture:read",
     "webhook:read",
     "nvoip:read",
+    "agent_test:read",
+    "agent_test:run",
   ],
   support: [
     "agents:read",

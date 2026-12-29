@@ -20,6 +20,13 @@
         "tsx",
         "apps/api/src/mcp-nvoip-http-bridge.ts"
       ]
+    },
+    "openconduit-agent-qa": {
+      "command": "npx",
+      "args": [
+        "tsx",
+        "apps/api/src/mcp-agent-qa-http-bridge.ts"
+      ]
     }
   }
 }

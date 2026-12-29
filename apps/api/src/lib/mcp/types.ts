@@ -28,7 +28,8 @@ export type McpResourceDomain =
   | "config"
   | "architecture"
   | "webhook"
-  | "nvoip";
+  | "nvoip"
+  | "agent_test";
 
 /** Permissões granulares por recurso. */
 export type McpPermission =
@@ -61,7 +62,9 @@ export type McpPermission =
   | "architecture:read"
   | "audit:read"
   | "webhook:read"
-  | "nvoip:read";
+  | "nvoip:read"
+  | "agent_test:read"
+  | "agent_test:run";
 
 /** Contexto autenticado de um pedido MCP. */
 export type McpAuthContext = {

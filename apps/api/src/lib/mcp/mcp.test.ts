@@ -76,6 +76,14 @@ describe("MCP provider registry URI", () => {
   });
 });
 
+describe("MCP agent_test permissions", () => {
+  it("admin can run agent QA", () => {
+    const perms = new Set(MCP_ROLE_PERMISSIONS.admin);
+    assert.ok(hasPermission({ permissions: perms }, "agent_test:run"));
+    assert.ok(hasPermission({ permissions: perms }, "agent_test:read"));
+  });
+});
+
 describe("MCP webhook permissions", () => {
   it("admin and support can read webhooks", () => {
     const admin = new Set(MCP_ROLE_PERMISSIONS.admin);
