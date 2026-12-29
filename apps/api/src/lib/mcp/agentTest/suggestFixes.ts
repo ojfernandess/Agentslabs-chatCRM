@@ -42,7 +42,7 @@ const FIX_BY_TITLE: Record<string, Omit<QaFixSuggestion, "signalId" | "priority"
       "Playbook: ordem call_human antes de avisar o cliente.",
     ],
   },
-  Ferramenta ignorada: {
+  "Ferramenta ignorada": {
     category: "prompt",
     summary: "Intent exige ferramenta mas nenhuma foi chamada.",
     actions: [

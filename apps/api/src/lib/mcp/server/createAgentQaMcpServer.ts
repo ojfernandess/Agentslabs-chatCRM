@@ -125,7 +125,7 @@ Organização: ${ctx.organizationId}. Debug: ${ctx.debugMode ? "on" : "off"}.`,
     },
     async () =>
       textResult(
-        await withAudit(ctx, "tool:list_qa_scenarios", () => {
+        await withAudit(ctx, "tool:list_qa_scenarios", async () => {
           requirePermission(ctx, "agent_test:read");
           return { items: listQaScenarios() };
         }),

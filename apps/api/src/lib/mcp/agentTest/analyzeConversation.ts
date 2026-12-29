@@ -164,6 +164,7 @@ export async function analyzeExecutionForQa(input: {
     include: { logEntries: { orderBy: { sequence: "asc" } } },
   });
   if (!ex) throw new Error("Execution not found");
+  if (!ex.conversationId) throw new Error("Execution has no conversationId");
 
   const entries = ex.logEntries.map(logEntryLike);
   const signals = [
