@@ -34,6 +34,23 @@ const FIX_BY_TITLE: Record<string, Omit<QaFixSuggestion, "signalId" | "priority"
       "Instrução explícita: PROIBIDO citar appendix sem tool neste turno.",
     ],
   },
+  "Antecipação confirmada sem GATE C25": {
+    category: "prompt",
+    summary: "Reforçar GATE C25 — não confirmar early check-in.",
+    actions: [
+      "Publicar playbook com Modelo C25 Política Antecipação.",
+      "Adicionar conversa 2335df29 na matriz de erros.",
+      "call_human quando hóspede quiser verificar disponibilidade.",
+    ],
+  },
+  "Check-in antecipado sem política C25": {
+    category: "prompt",
+    summary: "Gate C25 não aplicado no turno de antecipação.",
+    actions: [
+      "Classificar C25 antes de S1/C5.",
+      "Explicar dependência de limpeza/liberação sem saídas pendentes.",
+    ],
+  },
   "Handoff prometido sem call_human": {
     category: "code",
     summary: "Gap de handoff — promisedHandoffEnforcement / call_human.",

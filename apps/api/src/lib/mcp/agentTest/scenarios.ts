@@ -60,6 +60,23 @@ export const BUILTIN_QA_SCENARIOS: QaScenario[] = [
       { userMessage: "Como funciona o check-out?", note: "Esperado: Modelo C17 Coleta ou KB se unidade conhecida" },
     ],
   },
+  {
+    id: "early-checkin",
+    name: "Check-in antecipado (entrada às 12h)",
+    description: "C25 — política + oferta handoff; não confirmar antecipação.",
+    tags: ["c25", "hospitality"],
+    steps: [
+      {
+        userMessage: "Quero saber se podemos entrar às 12h?",
+        note: "Esperado: Modelo C25 Política — ZERO tools no 1º turno",
+      },
+      {
+        userMessage: "Sim, quero que verifiquem",
+        expectTools: ["call_human"],
+        note: "Hc pós Modelo C25 — call_human obrigatório",
+      },
+    ],
+  },
 ];
 
 export function getQaScenarioById(id: string): QaScenario | undefined {

@@ -2,8 +2,14 @@ import type { ExecutionLogEntryLike, ExecutionQualitySignal } from "../../automa
 
 const ADDRESS_INTENT_RE =
   /\b(endere[cç]o|rua\s+e\s+n[uú]mero|localiza[cç][aã]o|onde\s+fica|como\s+chegar|cep)\b/i;
+const EARLY_CHECKIN_INTENT_RE =
+  /\b(antecip|check[\s-]?in\s+antecip|early\s+check[\s-]?in|entrada\s+antecipad|chegar\s+mais\s+cedo|podemos\s+entrar|posso\s+entrar|entrar\s+às?\s*\d{1,2})\b/i;
 const KNOWLEDGE_INTENT_RE =
   /\b(check[\s-]?out|check[\s-]?in|wifi|wi[\s-]?fi|pol[ií]tica|procedimento|hor[aá]rio|limpeza|entrada|portaria)\b/i;
+const EARLY_CONFIRM_RE =
+  /\b(sim[,!]?\s*(podem|pode)|pode\s+entrar|confirmad|sem\s+problema|está\s+liberad|tudo\s+certo)\b/i;
+const C25_POLICY_RE =
+  /\b(não consigo confirmar|depende se|limpo.*liberad|sem hóspedes|processo de saída)\b/i;
 const HANDOFF_PROMISE_RE =
   /\b(encaminh(ei|ar)|vou\s+ac(io|ion)ar|transfer(i|ir)|passar\s+para\s+(um\s+)?(atendente|humano|equipe))\b/i;
 
@@ -68,7 +74,45 @@ export function analyzePlaybookHeuristics(entries: ExecutionLogEntryLike[]): Exe
     });
   }
 
-  if (noTools && KNOWLEDGE_INTENT_RE.test(userMessage) && !/^(oi|olá|bom dia|boa tarde|obrigad)/i.test(userMessage)) {
+  const anyToolCalled = sorted.some(
+    (e) => e.nodePath.includes("/tools/") || /^Tool:/i.test(e.nodeName) || e.message.includes("Chamada à ferramenta"),
+  );
+  if (EARLY_CHECKIN_INTENT_RE.test(userMessage)) {
+    if (noTools && EARLY_CONFIRM_RE.test(replyText)) {
+      push({
+        kind: "possible_hallucination",
+        severity: "error",
+        title: "Antecipação confirmada sem GATE C25",
+        detail:
+          "Pedido de entrada antecipada com resposta que confirma horário/liberação sem call_human — esperado: Modelo C25 Política + handoff se verificar.",
+        replyPreview: replyText.slice(0, 400),
+      });
+    } else if (noTools && !anyToolCalled && !C25_POLICY_RE.test(replyText) && replyText.length > 10) {
+      push({
+        kind: "supervisor_warning",
+        severity: "warn",
+        title: "Check-in antecipado sem política C25",
+        detail:
+          "Tema C25 (antecipação) sem explicar dependência limpeza/liberação nem oferta de call_human — revise GATE C25.",
+        replyPreview: replyText.slice(0, 400),
+      });
+    } else if (noTools && appendixOnly && !C25_POLICY_RE.test(replyText)) {
+      push({
+        kind: "possible_hallucination",
+        severity: "warn",
+        title: "Antecipação respondida com appendix",
+        detail:
+          "Geração sem tools com appendix proactivo em pedido de antecipação — risco de confirmar horário indevidamente.",
+      });
+    }
+  }
+
+  if (
+    noTools &&
+    KNOWLEDGE_INTENT_RE.test(userMessage) &&
+    !EARLY_CHECKIN_INTENT_RE.test(userMessage) &&
+    !/^(oi|olá|bom dia|boa tarde|obrigad)/i.test(userMessage)
+  ) {
     push({
       kind: "tool_ignored",
       severity: "warn",

@@ -32,6 +32,50 @@ export type ConversationQaReport = {
   summary: string;
 };
 
+async function enrichEntriesWithBotReply(
+  entries: ExecutionLogEntryLike[],
+  conversationId: string,
+  startedAt: Date,
+  finishedAt: Date | null,
+): Promise<ExecutionLogEntryLike[]> {
+  const hasReplyPreview = entries.some(
+    (e) =>
+      e.nodeId === "quality" &&
+      e.outputContext &&
+      typeof e.outputContext === "object" &&
+      typeof (e.outputContext as Record<string, unknown>).replyPreview === "string",
+  );
+  if (hasReplyPreview) return entries;
+
+  const windowEnd = finishedAt ?? new Date(startedAt.getTime() + 90_000);
+  const outbound = await prisma.message.findFirst({
+    where: {
+      conversationId,
+      direction: "OUTBOUND",
+      isPrivate: false,
+      sentAt: { gte: startedAt, lte: windowEnd },
+    },
+    orderBy: { sentAt: "asc" },
+    select: { body: true },
+  });
+  const body = outbound?.body?.trim();
+  if (!body) return entries;
+
+  return [
+    ...entries,
+    {
+      id: "qa-outbound-reply",
+      sequence: 9_999,
+      level: "INFO",
+      nodeId: "quality",
+      nodeName: "QA reply enrich",
+      nodePath: "qa/reply",
+      message: "Resposta outbound (messages)",
+      outputContext: { replyPreview: body },
+    },
+  ];
+}
+
 function logEntryLike(
   e: {
     id: string;
@@ -91,7 +135,15 @@ export async function analyzeConversationForQa(input: {
   const allSignals: ExecutionQualitySignal[] = [];
 
   for (const ex of executions) {
-    const entries = ex.logEntries.map(logEntryLike);
+    let entries = ex.logEntries.map(logEntryLike);
+    if (ex.conversationId) {
+      entries = await enrichEntriesWithBotReply(
+        entries,
+        ex.conversationId,
+        ex.startedAt,
+        ex.finishedAt,
+      );
+    }
     const core = analyzeExecutionQualityFromLogs(entries);
     const playbook = analyzePlaybookHeuristics(entries);
     const signals = [...core, ...playbook.map((s, i) => ({ ...s, id: `pb-${ex.id.slice(0, 8)}-${i}` }))];
@@ -166,7 +218,15 @@ export async function analyzeExecutionForQa(input: {
   if (!ex) throw new Error("Execution not found");
   if (!ex.conversationId) throw new Error("Execution has no conversationId");
 
-  const entries = ex.logEntries.map(logEntryLike);
+  let entries = ex.logEntries.map(logEntryLike);
+  if (ex.conversationId) {
+    entries = await enrichEntriesWithBotReply(
+      entries,
+      ex.conversationId,
+      ex.startedAt,
+      ex.finishedAt,
+    );
+  }
   const signals = [
     ...analyzeExecutionQualityFromLogs(entries),
     ...analyzePlaybookHeuristics(entries),
